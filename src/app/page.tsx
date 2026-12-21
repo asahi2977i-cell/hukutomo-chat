@@ -109,7 +109,7 @@ export default function Home() {
     {
       id: 0,
       role: "assistant",
-      text: "やっほー、服友だよ。気になってる服があったら写真を送って！似合うかどうか本音で言うし、その服の面白いポイントも語らせて。\n\n上の「マイプロフィール」に身長や体型を入れておくと、もっと具体的に話せるよ。",
+      text: "こんにちは、服友です。気になっている服があれば、写真を送ってください。似合い度やバランスを率直にお伝えしつつ、その服ならではのディテールや背景もご紹介します。\n\n上の「マイプロフィール」に身長や体型を入れておくと、より具体的にアドバイスできます。",
     },
   ]);
   const [input, setInput] = useState("");
@@ -147,7 +147,7 @@ export default function Home() {
     try {
       setPendingImage(await resizeImage(file));
     } catch {
-      alert("写真を読み込めなかった…別の写真で試してみて。");
+      alert("写真を読み込めませんでした。別の写真でお試しください。");
     } finally {
       setIsProcessingImage(false);
     }
@@ -316,7 +316,7 @@ export default function Home() {
                   <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.15s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400" />
                 </span>
-                服友が見てるよ…
+                服友が確認しています…
               </div>
             </div>
           )}
