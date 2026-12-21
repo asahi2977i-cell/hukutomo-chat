@@ -1,14 +1,16 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import type { ChatCard, ChatResponse, Verdict } from "@/lib/chatResponse";
 
-// Phase 1: テキスト会話は /api/chat（Gemini）で返答。写真の解析は Phase 2 で対応予定。
+// Phase 2-A: テキスト会話 + ミニカード + チップ更新。写真の解析は Phase 2-B で対応予定。
 
 type Message = {
   id: number;
   role: "user" | "assistant";
   text: string;
   image?: string; // object URL（プレビュー用）
+  card?: ChatCard;
   // AIに履歴として渡さないメッセージ（あいさつ・エラー・写真の案内など）
   local?: boolean;
   isError?: boolean;
@@ -17,12 +19,43 @@ type Message = {
 const BODY_TYPES = ["細身", "標準", "がっちり", "ゆったり"] as const;
 type BodyType = (typeof BODY_TYPES)[number];
 
-const QUICK_REPLIES = [
+const DEFAULT_CHIPS = [
   "サイズ感を深掘り",
   "作りの背景ある？",
   "合わせるなら何色？",
   "今回は見送る理由",
-] as const;
+];
+
+const VERDICT_STYLES: Record<Verdict, string> = {
+  アリ: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  一晩考えよう: "bg-amber-50 text-amber-700 ring-amber-200",
+  今回は見送り: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+};
+
+function MiniCard({ card }: { card: ChatCard }) {
+  return (
+    <div className="w-full max-w-[80%] rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm shadow-sm">
+      <div className="flex items-center gap-2">
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${VERDICT_STYLES[card.verdict]}`}
+        >
+          {card.verdict}
+        </span>
+        <p className="font-medium leading-snug">{card.headline}</p>
+      </div>
+      <dl className="mt-2.5 flex flex-col gap-2 border-t border-zinc-100 pt-2.5 leading-relaxed">
+        <div>
+          <dt className="text-[11px] text-zinc-400">作りと背景</dt>
+          <dd className="text-zinc-700">{card.story}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] text-zinc-400">サイズ感</dt>
+          <dd className="text-zinc-700">{card.fitNote}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
 
 const MAX_HISTORY = 12;
 
@@ -43,6 +76,7 @@ export default function Home() {
   const [bodyType, setBodyType] = useState<BodyType | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const [chips, setChips] = useState<string[]>(DEFAULT_CHIPS);
 
   const nextId = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -80,11 +114,19 @@ export default function Home() {
           bodyType,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as Partial<ChatResponse> & {
+        error?: string;
+      };
       if (!res.ok || !data.reply) {
         throw new Error(data.error || `返答を受け取れませんでした（${res.status}）。`);
       }
-      setMessages((prev) => [...prev, newMessage({ role: "assistant", text: data.reply! })]);
+      const reply = data.reply;
+      setMessages((prev) => [
+        ...prev,
+        newMessage({ role: "assistant", text: reply, card: data.card ?? undefined }),
+      ]);
+      // 有効なチップが返ってきたときだけ更新（無いときは今のチップを維持）
+      if (Array.isArray(data.chips) && data.chips.length > 0) setChips(data.chips);
     } catch (err) {
       const message =
         err instanceof TypeError
@@ -206,7 +248,7 @@ export default function Home() {
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex flex-col gap-1.5 ${m.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
                 className={`flex max-w-[80%] flex-col gap-2 whitespace-pre-wrap rounded-2xl px-4 py-2 text-[15px] leading-relaxed ${
@@ -227,6 +269,7 @@ export default function Home() {
                 )}
                 {m.text && <span>{m.text}</span>}
               </div>
+              {m.card && <MiniCard card={m.card} />}
             </div>
           ))}
 
@@ -250,9 +293,9 @@ export default function Home() {
       <footer className="shrink-0 border-t border-zinc-200 bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         <div className="mx-auto max-w-xl">
           <div className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-            {QUICK_REPLIES.map((chip) => (
+            {chips.map((chip, i) => (
               <button
-                key={chip}
+                key={`${i}-${chip}`}
                 type="button"
                 onClick={() => sendText(chip)}
                 disabled={isTyping}

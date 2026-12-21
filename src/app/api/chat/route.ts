@@ -1,15 +1,17 @@
 import { ApiError, GoogleGenAI, type Content } from "@google/genai";
+import { CHAT_RESPONSE_SCHEMA, parseModelOutput } from "@/lib/chatResponse";
 import { buildSystemPrompt } from "@/lib/fukutomoPrompt";
 
-// Phase 1: テキスト会話のみ。写真解析は Phase 2 で対応する。
+// Phase 2-A: テキスト会話 + ミニカード + チップ（JSON出力）。写真解析は Phase 2-B で対応する。
 
 const DEFAULT_MODEL = "gemini-helium";
 const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const MAX_HISTORY = 12;
 const MAX_TEXT_LENGTH = 1000;
 const REQUEST_TIMEOUT_MS = 25_000;
-// 混雑・一時的な過負荷とみなしてフォールバックするステータス
-const BUSY_STATUSES = new Set([429, 503]);
+// 混雑・一時的な過負荷・タイムアウトとみなしてフォールバックするステータス
+// 429: 利用上限 / 503: 混雑 / 504: モデル側のタイムアウト（DEADLINE_EXCEEDED）
+const BUSY_STATUSES = new Set([429, 503, 504]);
 
 type ChatMessage = { role: "user" | "assistant"; text: string };
 
@@ -77,7 +79,12 @@ export async function POST(request: Request) {
     ai.models.generateContent({
       model,
       contents,
-      config: { systemInstruction, temperature: 0.8 },
+      config: {
+        systemInstruction,
+        temperature: 0.8,
+        responseMimeType: "application/json",
+        responseJsonSchema: CHAT_RESPONSE_SCHEMA,
+      },
     });
 
   const primaryModel = process.env.GEMINI_MODEL || DEFAULT_MODEL;
@@ -93,11 +100,12 @@ export async function POST(request: Request) {
       response = await generate(fallbackModel);
     }
 
-    const reply = response.text?.trim();
-    if (!reply) {
+    const raw = response.text?.trim();
+    if (!raw) {
       return errorResponse(500, "返答を作れませんでした。もう一度送ってみてください。");
     }
-    return Response.json({ reply });
+    // JSONが崩れていても画面を落とさないよう、失敗時は生テキストを reply にして返す
+    return Response.json(parseModelOutput(raw));
   } catch (err) {
     console.error("Gemini API error:", err instanceof ApiError ? err.status : "", err);
     if (isBusyError(err)) {
