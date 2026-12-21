@@ -2,13 +2,16 @@
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 
-// Phase 0: 本物のAIには接続せず、ダミー返信だけで動く1画面チャット
+// Phase 1: テキスト会話は /api/chat（Gemini）で返答。写真の解析は Phase 2 で対応予定。
 
 type Message = {
   id: number;
   role: "user" | "assistant";
   text: string;
   image?: string; // object URL（プレビュー用）
+  // AIに履歴として渡さないメッセージ（あいさつ・エラー・写真の案内など）
+  local?: boolean;
+  isError?: boolean;
 };
 
 const BODY_TYPES = ["細身", "標準", "がっちり", "ゆったり"] as const;
@@ -21,40 +24,18 @@ const QUICK_REPLIES = [
   "今回は見送る理由",
 ] as const;
 
-const CHIP_REPLIES: Record<(typeof QUICK_REPLIES)[number], string> = {
-  "サイズ感を深掘り":
-    "肩線がどこに落ちるかを見ると判断しやすいです。\n肩が少し落ちるくらいなら、今っぽいゆるさで着られますよ。",
-  "作りの背景ある？":
-    "こういう形は、もともと作業着や軍物がルーツのことが多いんです。\nポケットの位置や縫い目に名残が出ていたりして、見比べると面白いですよ。",
-  "合わせるなら何色？":
-    "まずは白・グレー・ネイビーあたりの定番色が安心です。\n同系色でまとめると、ぐっと大人っぽく見えます。",
-  "今回は見送る理由":
-    "手持ちの服と合わせる場面がすぐ浮かばないなら、一度保留でも大丈夫です。\n迷ったら、似た形を他でも見てから決めましょう。",
-};
+const MAX_HISTORY = 12;
 
-const TEXT_REPLIES = [
-  "いいですね、その感じ好きです。\n素材感が分かる写真があると、もう少し具体的に話せますよ。",
-  "なるほど、気になりますね。\n普段よく着ている服と比べて、丈や太さはどうでしょう？",
-  "分かります、そこ迷いますよね。\n一度鏡の前で、正面と横からのバランスを見てみるのがおすすめです。",
-];
-
-const REPLY_DELAY_MS = 700;
-
-// 上部ピンの情報を使った見本返信（写真送信時のみ）
-function photoReply(height: string, bodyType: BodyType | null): string {
-  const who = [height ? `${height}cm` : "", bodyType ?? ""].filter(Boolean).join("・");
-  if (!who) {
-    return "写真ありがとうございます、雰囲気いいですね。\n上で身長と体型を入れてもらえると、サイズ感まで踏み込んで話せますよ。";
-  }
-  return `写真ありがとうございます、雰囲気いいですね。\n${who}なら、丈は腰骨あたりに収まるくらいがバランスよく見えそうです。`;
-}
+const PHOTO_NOTICE =
+  "写真ありがとう。ただ、写真を見て話す機能はまだ準備中なんだ。\nどんな服か、ひとことで教えてもらえる？";
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 0,
       role: "assistant",
-      text: "こんにちは、服友です。\n気になる服の写真やひとことを送ってください。一緒に見てみましょう。",
+      text: "やあ、服友だよ。\n気になってる服のこと、気軽に話しかけてね。",
+      local: true,
     },
   ]);
   const [input, setInput] = useState("");
@@ -64,8 +45,6 @@ export default function Home() {
   const [isTyping, setIsTyping] = useState(false);
 
   const nextId = useRef(1);
-  const textReplyIndex = useRef(0);
-  const timers = useRef<number[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -73,40 +52,59 @@ export default function Home() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
 
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((t) => window.clearTimeout(t));
-  }, []);
-
-  function addMessage(role: Message["role"], text: string, image?: string) {
-    setMessages((prev) => [...prev, { id: nextId.current++, role, text, image }]);
+  function newMessage(m: Omit<Message, "id">): Message {
+    return { id: nextId.current++, ...m };
   }
 
-  function replyLater(text: string) {
-    setIsTyping(true);
-    const timer = window.setTimeout(() => {
-      addMessage("assistant", text);
-      setIsTyping(false);
-    }, REPLY_DELAY_MS);
-    timers.current.push(timer);
-  }
-
-  function sendText(text: string) {
+  async function sendText(text: string) {
     const trimmed = text.trim();
     if (!trimmed || isTyping) return;
-    addMessage("user", trimmed);
-    const chipReply = CHIP_REPLIES[trimmed as keyof typeof CHIP_REPLIES];
-    if (chipReply) {
-      replyLater(chipReply);
-    } else {
-      replyLater(TEXT_REPLIES[textReplyIndex.current % TEXT_REPLIES.length]);
-      textReplyIndex.current++;
+
+    const userMessage = newMessage({ role: "user", text: trimmed });
+    const history = [...messages, userMessage]
+      .filter((m) => !m.local && !m.isError && m.text)
+      .slice(-MAX_HISTORY)
+      .map(({ role, text }) => ({ role, text }));
+
+    setMessages((prev) => [...prev, userMessage]);
+    setIsTyping(true);
+
+    const heightNum = Number(height);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: history,
+          heightCm: height && Number.isFinite(heightNum) ? heightNum : null,
+          bodyType,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || `返答を受け取れませんでした（${res.status}）。`);
+      }
+      setMessages((prev) => [...prev, newMessage({ role: "assistant", text: data.reply! })]);
+    } catch (err) {
+      const message =
+        err instanceof TypeError
+          ? "通信できませんでした。電波の状態を確認してください。"
+          : err instanceof Error
+            ? err.message
+            : "エラーが起きました。";
+      setMessages((prev) => [
+        ...prev,
+        newMessage({ role: "assistant", text: message, isError: true, local: true }),
+      ]);
+    } finally {
+      setIsTyping(false);
     }
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    sendText(input);
+    if (isTyping) return;
+    void sendText(input);
     setInput("");
   }
 
@@ -116,8 +114,12 @@ export default function Home() {
     if (!file || isTyping) return;
     const url = URL.createObjectURL(file);
     setPhoto(url);
-    addMessage("user", "", url);
-    replyLater(photoReply(height, bodyType));
+    // 写真はまだAIに送らない（Phase 2）。画面上の案内だけ出す。
+    setMessages((prev) => [
+      ...prev,
+      newMessage({ role: "user", text: "", image: url, local: true }),
+      newMessage({ role: "assistant", text: PHOTO_NOTICE, local: true }),
+    ]);
   }
 
   const canSend = input.trim() !== "" && !isTyping;
@@ -210,7 +212,9 @@ export default function Home() {
                 className={`flex max-w-[80%] flex-col gap-2 whitespace-pre-wrap rounded-2xl px-4 py-2 text-[15px] leading-relaxed ${
                   m.role === "user"
                     ? "rounded-br-sm bg-zinc-900 text-white"
-                    : "rounded-bl-sm border border-zinc-200 bg-white"
+                    : m.isError
+                      ? "rounded-bl-sm border border-red-200 bg-red-50 text-red-700"
+                      : "rounded-bl-sm border border-zinc-200 bg-white"
                 }`}
               >
                 {m.image && (
@@ -227,11 +231,14 @@ export default function Home() {
           ))}
 
           {isTyping && (
-            <div className="flex justify-start" aria-live="polite" aria-label="返信を入力中">
-              <div className="flex gap-1 rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-4 py-3">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.3s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.15s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-400" />
+            <div className="flex justify-start" aria-live="polite">
+              <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-4 py-2.5 text-sm text-zinc-500">
+                <span className="flex gap-1">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400 [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" />
+                </span>
+                考え中...
               </div>
             </div>
           )}
