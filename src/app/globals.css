@@ -4,7 +4,7 @@
 @theme {
   --color-card: #ffffff; /* 白地・黒地の上の文字 */
   --color-sub: #f4f4f5; /* サブ背景・押したとき */
-  --color-line: #e4e4e7; /* 枠線 */
+  --color-line: rgba(9, 9, 11, 0.09); /* 枠線 */
   --color-ink: #09090b; /* 文字・主ボタン */
   --color-muted: #63636b; /* 補足の文字 */
   --color-accent: #2563eb; /* コバルトブルー */
@@ -26,6 +26,23 @@
 
 :root {
   color-scheme: light;
+  --tabbar: calc(3.5rem + 1px + env(safe-area-inset-bottom)); /* TabBar の高さ */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* すべてのボタン共通の押し心地 */
+@layer base {
+  button {
+    transition: all 150ms;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:active:not(:disabled) {
+    scale: 0.98;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
 }
 
 body {
@@ -55,7 +72,10 @@ body {
   border-radius: 9999px;
   background: var(--color-ink);
   color: #ffffff;
-  transition: scale 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 2px rgba(9, 9, 11, 0.2),
+    0 10px 24px -8px rgba(9, 9, 11, 0.38);
 
   &::after {
     content: "";
@@ -64,9 +84,6 @@ body {
     translate: -110% 0;
     background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
     pointer-events: none;
-  }
-  &:active:not(:disabled) {
-    scale: 0.975;
   }
   &:active:not(:disabled)::after {
     animation: shimmer 900ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -84,6 +101,78 @@ body {
 @keyframes shimmer {
   to {
     translate: 110% 0;
+  }
+}
+
+/* タブごとの表示領域。タブバーの下までスクロールさせ、末尾は隠れないよう余白を取る */
+.view,
+.view-fixed {
+  position: absolute;
+  inset: 0;
+  animation: fade-rise 420ms var(--ease-out);
+}
+.view {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--tabbar);
+}
+.view[hidden] {
+  display: none;
+}
+.rise-in {
+  animation: fade-rise 520ms var(--ease-out);
+}
+.fade-in {
+  animation: fade 240ms ease-out;
+}
+.sheet-in {
+  animation: sheet-in 460ms var(--ease-out);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+/* 解析中: スキャンラインの往復と、3つのステータスの切り替え（1.8秒ずつ） */
+.scan-line {
+  animation: scan-line 1.7s ease-in-out infinite alternate;
+}
+.scan-dot {
+  animation: fade 700ms ease-in-out infinite alternate;
+}
+.scan-step {
+  opacity: 0;
+  animation: scan-step 5.4s linear infinite;
+}
+@keyframes scan-line {
+  from {
+    translate: 0 1%;
+  }
+  to {
+    translate: 0 99%;
+  }
+}
+@keyframes scan-step {
+  0%,
+  31% {
+    opacity: 1;
+  }
+  33.3%,
+  100% {
+    opacity: 0;
   }
 }
 
@@ -135,5 +224,9 @@ body {
   ::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* 動きを止めても、最初のステータスは読めるようにする */
+  .scan-step:first-child {
+    opacity: 1;
   }
 }

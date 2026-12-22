@@ -15,9 +15,10 @@ export function sizeLabel(profile: UserProfile | null): string {
   return `マイサイズ：${parts.join("・")}`;
 }
 
-/** ヘッダー用の短い表記。幅が限られるので1項目だけ見せる */
+/** ヘッダー用の短い表記 */
 export function sizeShortLabel(profile: UserProfile | null): string {
-  return profile ? `SIZE [${profile.heightCm ?? profile.bodyType}]` : "SIZE ▽";
+  const parts = [profile?.heightCm && `${profile.heightCm}cm`, profile?.bodyType].filter(Boolean);
+  return `${parts.join("・") || "SIZE"} ▽`;
 }
 
 /** マイサイズの入力欄。開くたびにマウントして、保存済みの値から始める */

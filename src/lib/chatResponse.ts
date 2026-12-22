@@ -8,11 +8,33 @@ export type ChatCard = {
   headline: string;
   story: string;
   fitNote: string;
+  materialNote?: string | null; // 素材・年代の手がかり。読み取れないときは無し
+};
+
+export const CHAT_MODES = ["standard", "care_tag", "wardrobe_match", "compare"] as const;
+export type ChatMode = (typeof CHAT_MODES)[number];
+
+/** 相性診断で渡す、手持ちの服ノート1件の要約 */
+export type WardrobeItem = { headline: string; roots: string; verdict: Verdict };
+export const MAX_WARDROBE_ITEMS = 10;
+
+export type CompareSide = {
+  name: string;
+  pros: string;
+  cons: string;
+  roots: string;
+};
+
+export type Comparison = {
+  winner: "A" | "B" | "depends";
+  a: CompareSide;
+  b: CompareSide;
 };
 
 export type ChatResponse = {
   reply: string;
   card: ChatCard | null;
+  comparison?: Comparison | null; // compare モードのときだけ
   chips: string[] | null; // null のときは画面側で既定のチップを使う
 };
 
@@ -35,14 +57,49 @@ export const CHAT_RESPONSE_SCHEMA = {
             headline: { type: "string" },
             story: { type: "string" },
             fitNote: { type: "string" },
+            materialNote: { type: "string" },
           },
-          required: ["verdict", "headline", "story", "fitNote"],
+          required: ["verdict", "headline", "story", "fitNote", "materialNote"],
         },
       ],
     },
     chips: { type: "array", items: { type: "string" } },
   },
   required: ["reply", "card", "chips"],
+} as const;
+
+const COMPARE_SIDE_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    pros: { type: "string" },
+    cons: { type: "string" },
+    roots: { type: "string" },
+  },
+  required: ["name", "pros", "cons", "roots"],
+} as const;
+
+export const COMPARE_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    reply: { type: "string" },
+    comparison: {
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          properties: {
+            winner: { type: "string", enum: ["A", "B", "depends"] },
+            a: COMPARE_SIDE_SCHEMA,
+            b: COMPARE_SIDE_SCHEMA,
+          },
+          required: ["winner", "a", "b"],
+        },
+      ],
+    },
+    chips: { type: "array", items: { type: "string" } },
+  },
+  required: ["reply", "comparison", "chips"],
 } as const;
 
 function charLength(s: string): number {
@@ -64,7 +121,7 @@ function parseCard(value: unknown): ChatCard | null {
   const story = cleanString(v.story, 160);
   const fitNote = cleanString(v.fitNote, 160);
   if (!verdict || !headline || !story || !fitNote) return null;
-  return { verdict, headline, story, fitNote };
+  return { verdict, headline, story, fitNote, materialNote: cleanString(v.materialNote, 120) };
 }
 
 function parseChips(value: unknown): string[] | null {
@@ -105,4 +162,49 @@ export function parseModelOutput(raw: string): ChatResponse {
   const reply = cleanString(obj.reply, 400);
   if (!reply) return fallback;
   return { reply, card: parseCard(obj.card), chips: parseChips(obj.chips) };
+}
+
+function parseSide(value: unknown): CompareSide | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const name = cleanString(v.name, 40);
+  const pros = cleanString(v.pros, 100);
+  const cons = cleanString(v.cons, 100);
+  const roots = cleanString(v.roots, 160);
+  return name && pros && cons && roots ? { name, pros, cons, roots } : null;
+}
+
+function parseComparison(value: unknown): Comparison | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const a = parseSide(v.a);
+  const b = parseSide(v.b);
+  if (!a || !b) return null;
+  return { winner: v.winner === "A" || v.winner === "B" ? v.winner : "depends", a, b };
+}
+
+/**
+ * compare モードの生出力を変換する。
+ * 比較データが崩れていても、reply だけは通常テキストとして表示できる形で返す。
+ */
+export function parseCompareOutput(raw: string): ChatResponse {
+  const base = parseModelOutput(raw);
+  try {
+    const obj = JSON.parse(extractJson(raw)) as Record<string, unknown> | null;
+    return { ...base, card: null, comparison: parseComparison(obj?.comparison) };
+  } catch {
+    // 途中で切れたJSONなどは、そのまま見せずに reply の部分だけを拾う
+    const partial = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(raw)?.[1];
+    let reply = base.reply;
+    if (partial) {
+      try {
+        reply = JSON.parse(`"${partial}"`) as string;
+      } catch {
+        reply = partial;
+      }
+    } else if (reply.includes("{")) {
+      reply = "うまく比較をまとめられなかったかも。もう一度試してみて。";
+    }
+    return { reply, card: null, chips: null, comparison: null };
+  }
 }
