@@ -14,7 +14,7 @@ export function MiniCard({
   onSave: () => void;
 }) {
   return (
-    <div className="w-full max-w-[88%] rounded-xl border border-line bg-card text-sm">
+    <div className="w-full max-w-[88%] rounded-2xl border border-zinc-200/80 bg-white/85 text-sm">
       <div className="flex flex-col items-start gap-2 px-4 pb-3 pt-3.5">
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${VERDICT_STYLES[card.verdict]}`}
@@ -37,7 +37,9 @@ export function MiniCard({
         type="button"
         onClick={onSave}
         disabled={!!saveState}
-        className="w-full rounded-b-2xl border-t border-line py-2.5 text-[13px] font-bold text-ink transition-colors active:bg-sub disabled:font-normal disabled:text-muted"
+        className={`w-full rounded-b-2xl border-t border-line py-2.5 text-[13px] font-bold transition-colors active:bg-sub ${
+          saveState?.status === "saved" ? "text-accent" : saveState ? "text-muted" : "text-ink"
+        }`}
       >
         {saveState?.status === "saved" ? "保存済み ✓" : saveState?.status === "saving" ? "保存中…" : "ノートに保存"}
       </button>

@@ -45,7 +45,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
         onClick={onClose}
         className="absolute inset-0 bg-black/30"
       />
-      <div className="relative flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)]">
+      <div className="relative flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-2xl bg-white/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-base font-bold">
             服ノート
@@ -79,7 +79,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
               {notes.map((note) => (
                 <li
                   key={note.id}
-                  className="flex gap-3 rounded-xl border border-line bg-card p-3 text-sm"
+                  className="flex gap-3 rounded-2xl border border-zinc-200/80 bg-card p-3 text-sm"
                 >
                   {note.thumbnailData ? (
                     // eslint-disable-next-line @next/next/no-img-element

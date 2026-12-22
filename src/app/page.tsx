@@ -1,9 +1,10 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { MiniCard, type SaveState } from "@/components/MiniCard";
 import { NoteSheet } from "@/components/NoteSheet";
-import { SizeForm, sizeLabel } from "@/components/SizeSettings";
+import { SizeForm, sizeLabel, sizeShortLabel } from "@/components/SizeSettings";
 import { CameraIcon, StartScreen } from "@/components/StartScreen";
 import type { ChatCard, ChatResponse } from "@/lib/chatResponse";
 import {
@@ -344,72 +345,56 @@ export default function Home() {
   const canSend = (input.trim() !== "" || pendingImage !== null) && !isTyping && !isCompressing;
 
   return (
-    <div className="flex h-dvh flex-col bg-paper text-ink">
+    <div className="relative isolate flex h-dvh flex-col bg-grid text-ink">
+      {!hasConversation && <HeroBackdrop />}
+
       {/* ヘッダー */}
-      <header className="shrink-0 border-b border-line bg-card pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 pb-1.5 pt-2.5">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <h1 className="shrink-0 text-xl font-bold tracking-[0.12em]">服友</h1>
-            {!hasConversation && <p className="truncate text-xs text-muted">服好きな友達に、ちょっと相談</p>}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {hasConversation && (
+      <header className="shrink-0 border-b border-zinc-200/80 bg-white/50 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto max-w-xl px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="shrink-0">
+              <h1 className="origin-left scale-x-115 text-xl font-extrabold leading-none tracking-[0.1em]">服友</h1>
+              <p className="mt-1.5 whitespace-nowrap text-[8px] font-medium leading-none tracking-[0.2em] text-zinc-500">
+                ARCHIVE &amp; ROOTS
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {hasConversation && (
+                <button
+                  type="button"
+                  onClick={resetConversation}
+                  className="rounded-full px-2 py-2 text-xs text-muted transition-colors active:bg-sub"
+                >
+                  最初から
+                </button>
+              )}
               <button
                 type="button"
-                onClick={resetConversation}
-                className="rounded-lg px-2.5 py-1.5 text-xs text-muted transition-colors active:bg-sub"
+                onClick={() => setSizeOpen((open) => !open)}
+                aria-expanded={sizeOpen}
+                aria-label={sizeLabel(userProfile)}
+                className={`rounded-full border px-3 py-2 text-xs font-medium backdrop-blur-md transition-colors active:bg-sub ${
+                  sizeOpen ? "border-accent bg-white/75 text-accent" : "border-zinc-200/80 bg-white/75"
+                }`}
               >
-                最初から
+                {sizeShortLabel(userProfile)}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setNotesOpen(true)}
-              aria-label={`服ノートを開く（${notes.length}件）`}
-              className="relative rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-bold transition-colors active:bg-sub"
-            >
-              ノート
-              {notes.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[10px] text-card">
-                  {notes.length >= 50 ? "50+" : notes.length}
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setNotesOpen(true)}
+                aria-label={`服ノートを開く（${notes.length}件）`}
+                className="relative rounded-full border border-zinc-200/80 bg-white/75 backdrop-blur-md px-3 py-2 text-xs font-medium transition-colors active:bg-sub"
+              >
+                ノート
+                {notes.length > 0 && (
+                  <span className="absolute -right-1 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-card">
+                    {notes.length >= 50 ? "50+" : notes.length}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* マイサイズ（任意）と、今見ている服のピン */}
-        <div className="mx-auto max-w-xl px-4 pb-2">
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setSizeOpen((open) => !open)}
-              aria-expanded={sizeOpen}
-              className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted transition-colors active:bg-sub"
-            >
-              {sizeLabel(userProfile)}
-              <span aria-hidden className="ml-1.5">
-                {sizeOpen ? "−" : "+"}
-              </span>
-            </button>
-            {photo && (
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-[11px] text-muted">今見ている服</span>
-                <div className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo} alt="今見ている服" className="h-11 w-11 rounded-lg border border-line object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setPhoto(null)}
-                    aria-label="写真のピンを外す"
-                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-card"
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
           {sizeOpen && (
             <SizeForm
               profile={userProfile}
@@ -418,6 +403,25 @@ export default function Home() {
                 setSizeOpen(false);
               }}
             />
+          )}
+
+          {/* 今見ている服のピン */}
+          {photo && (
+            <div className="mt-2.5 flex items-center gap-2.5">
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt="今見ている服" className="h-11 w-11 rounded-lg border border-line object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPhoto(null)}
+                  aria-label="写真のピンを外す"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-card"
+                >
+                  ×
+                </button>
+              </div>
+              <span className="text-[11px] text-muted">今見ている服</span>
+            </div>
           )}
         </div>
       </header>
@@ -450,7 +454,7 @@ export default function Home() {
                       ? "rounded-br-sm bg-ink text-card"
                       : m.isError
                         ? "rounded-bl-sm border border-red-200 bg-red-50 text-red-700"
-                        : "rounded-bl-sm border border-line bg-card"
+                        : "rounded-bl-sm border border-zinc-200/80 bg-white/85"
                   }`}
                 >
                   {m.image && (
@@ -478,7 +482,7 @@ export default function Home() {
 
             {isTyping && (
               <div className="flex justify-start" aria-live="polite">
-                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-line bg-card px-4 py-2.5 text-sm text-muted">
+                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-200/80 bg-white/85 px-4 py-2.5 text-sm text-muted">
                   <span className="flex gap-1">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.3s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.15s]" />
@@ -496,7 +500,7 @@ export default function Home() {
       {/* 下部固定: 返信チップ + 入力欄。初期画面では入力欄だけを控えめに出す */}
       <footer
         className={`shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 ${
-          hasConversation ? "border-t border-line bg-card" : "bg-paper"
+          hasConversation ? "border-t border-zinc-200/80 bg-white/50" : ""
         }`}
       >
         <div className="mx-auto max-w-xl">
@@ -508,7 +512,7 @@ export default function Home() {
                   type="button"
                   onClick={() => sendText(chip)}
                   disabled={isTyping || isCompressing}
-                  className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm transition-colors active:bg-sub disabled:opacity-40"
+                  className="shrink-0 rounded-full border border-zinc-200/80 bg-white/75 px-3 py-1.5 text-sm transition-colors active:bg-sub disabled:opacity-40"
                 >
                   {chip}
                 </button>
@@ -554,14 +558,14 @@ export default function Home() {
             onChange={handleFileChange}
             className="hidden"
           />
-          <form onSubmit={handleSubmit} className="flex items-center gap-2 px-4">
+          <form onSubmit={handleSubmit} className="mx-4 flex min-h-12 items-center gap-1 rounded-full border border-zinc-200 bg-white/85 p-1 shadow-sm backdrop-blur-md focus-within:border-accent">
             {hasConversation && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isTyping || isCompressing}
                 aria-label="写真を選ぶ"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line text-lg transition-colors active:bg-sub disabled:opacity-40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors active:bg-sub disabled:opacity-40"
               >
                 <CameraIcon />
               </button>
@@ -579,8 +583,8 @@ export default function Home() {
               }
               aria-label="メッセージ"
               enterKeyHint="send"
-              className={`min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-base outline-none placeholder:text-[13px] placeholder:text-muted focus:border-ink ${
-                hasConversation ? "bg-paper" : "bg-transparent"
+              className={`min-w-0 flex-1 bg-transparent py-2 pr-2 text-base outline-none placeholder:text-[13px] placeholder:text-muted ${
+                hasConversation ? "pl-1" : "pl-4"
               }`}
             />
             {/* 初期画面では、送れるものがあるときだけ送信ボタンを出す */}
@@ -588,7 +592,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={!canSend}
-                className="shrink-0 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-card transition-opacity disabled:opacity-35"
+                className="shrink-0 rounded-full bg-ink px-4 py-2.5 text-sm font-bold text-card transition-opacity disabled:opacity-35"
               >
                 送信
               </button>

@@ -20,6 +20,18 @@ export function CameraIcon() {
   );
 }
 
+/** ファインダー風の四隅のL字枠 */
+function FinderCorners() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-3">
+      <span className="absolute left-0 top-0 h-4 w-4 border-l border-t border-zinc-400" />
+      <span className="absolute right-0 top-0 h-4 w-4 border-r border-t border-zinc-400" />
+      <span className="absolute bottom-0 left-0 h-4 w-4 border-b border-l border-zinc-400" />
+      <span className="absolute bottom-0 right-0 h-4 w-4 border-b border-r border-zinc-400" />
+    </div>
+  );
+}
+
 /** 会話が0件のときの画面。写真を撮る・選ぶのが主役で、下に体験サンプルを置く */
 export function StartScreen({
   pendingPhoto,
@@ -32,8 +44,9 @@ export function StartScreen({
 }: Props) {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-7">
-      <section className="rounded-2xl border border-line bg-card">
-        <div className="flex flex-col items-center gap-4 px-5 py-8 text-center">
+      <section className="relative rounded-2xl border border-zinc-200/80 bg-white/75 backdrop-blur-md">
+        <FinderCorners />
+        <div className="flex flex-col items-center gap-4 px-6 py-9 text-center">
           {pendingPhoto ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -82,7 +95,7 @@ export function StartScreen({
                 type="button"
                 onClick={onPickPhoto}
                 disabled={isCompressing}
-                className="w-full max-w-xs rounded-xl border border-line py-3 text-[15px] font-bold transition-colors active:bg-sub disabled:opacity-40"
+                className="w-full max-w-xs rounded-xl border border-line bg-white/60 py-3 text-[15px] font-bold transition-colors active:bg-sub disabled:opacity-40"
               >
                 写真を選ぶ
               </button>
@@ -105,10 +118,10 @@ export function StartScreen({
                 type="button"
                 onClick={() => onSample(sample)}
                 disabled={isCompressing}
-                className="flex w-full items-center gap-3 rounded-xl border border-line bg-card p-2 pr-3 text-left transition-colors active:bg-sub disabled:opacity-40"
+                className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200/80 bg-white/80 p-2 backdrop-blur-sm pr-3 text-left transition-colors active:bg-sub disabled:opacity-40"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={sample.image} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-lg" />
+                <img src={sample.image} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl border border-line" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold leading-snug">{sample.title}</span>
                   <span className="mt-0.5 block text-xs text-muted">{sample.hint}</span>

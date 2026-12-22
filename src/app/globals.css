@@ -1,13 +1,22 @@
 @import "tailwindcss";
 
-/* 白ベースのモノトーン配色（ライト固定） */
+/* 白×黒×方眼グリッド。コバルトブルーは保存済み・選択中などのワンポイントだけに使う（ライト固定） */
 @theme {
-  --color-paper: #fafafa; /* 画面の地 */
-  --color-card: #ffffff; /* カード・ヘッダー */
+  --color-card: #ffffff; /* 白地・黒地の上の文字 */
   --color-sub: #f4f4f5; /* サブ背景・押したとき */
-  --color-line: #e5e7eb; /* 枠線 */
-  --color-ink: #18181b; /* 文字・主ボタン */
+  --color-line: #e4e4e7; /* 枠線 */
+  --color-ink: #0a0a0a; /* 文字・主ボタン */
   --color-muted: #63636b; /* 補足の文字 */
+  --color-accent: #2563eb; /* コバルトブルー */
+}
+
+/* 極細の方眼グリッド */
+@utility bg-grid {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 @theme inline {
@@ -20,13 +29,13 @@
 }
 
 body {
-  background: var(--color-paper);
+  background: var(--color-card);
   color: var(--color-ink);
   font-family: var(--font-geist-sans), "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", sans-serif;
 }
 
 /* 入力欄は枠線の色でフォーカスを示すので対象外 */
 :focus-visible:not(input) {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
