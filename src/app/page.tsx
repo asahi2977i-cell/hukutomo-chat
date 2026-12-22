@@ -2,14 +2,15 @@
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import type { ChatCard, ChatResponse, Verdict } from "@/lib/chatResponse";
+import { compressImage, ImageCompressError, type CompressedImage } from "@/lib/imageCompress";
 
-// Phase 2-A: テキスト会話 + ミニカード + チップ更新。写真の解析は Phase 2-B で対応予定。
+// Phase 2-B: テキスト会話 + ミニカード + チップ更新 + 写真1枚の解析。
 
 type Message = {
   id: number;
   role: "user" | "assistant";
   text: string;
-  image?: string; // object URL（プレビュー用）
+  image?: string; // 圧縮後の data URL（表示用。APIへは送信したターンだけ渡す）
   card?: ChatCard;
   // AIに履歴として渡さないメッセージ（あいさつ・エラー・写真の案内など）
   local?: boolean;
@@ -59,8 +60,16 @@ function MiniCard({ card }: { card: ChatCard }) {
 
 const MAX_HISTORY = 12;
 
-const PHOTO_NOTICE =
-  "写真ありがとう。ただ、写真を見て話す機能はまだ準備中なんだ。\nどんな服か、ひとことで教えてもらえる？";
+// 写真だけ送ったときにAIへ渡す既定メッセージ
+const PHOTO_ONLY_TEXT = "この服、どう思う？";
+
+// 履歴用テキスト。画像は再送しないので、写真を送ったこととカードの中身を文字で残す
+function historyText(m: Message): string {
+  if (m.role === "user") return m.image ? `（写真を送信）${m.text}` : m.text;
+  if (!m.card) return m.text;
+  const c = m.card;
+  return `${m.text}\n（カード: ${c.verdict}／${c.headline}／ルーツ: ${c.story}／サイズ: ${c.fitNote}）`;
+}
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([
@@ -74,7 +83,9 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [height, setHeight] = useState("");
   const [bodyType, setBodyType] = useState<BodyType | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null); // 上部ピンの「今見ている服」
+  const [pendingImage, setPendingImage] = useState<CompressedImage | null>(null); // 次に送る1枚
+  const [isCompressing, setIsCompressing] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [chips, setChips] = useState<string[]>(DEFAULT_CHIPS);
 
@@ -91,16 +102,21 @@ export default function Home() {
   }
 
   async function sendText(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed || isTyping) return;
+    const image = pendingImage;
+    const trimmed = text.trim() || (image ? PHOTO_ONLY_TEXT : "");
+    if (!trimmed || isTyping || isCompressing) return;
 
-    const userMessage = newMessage({ role: "user", text: trimmed });
+    const userMessage = newMessage({ role: "user", text: trimmed, image: image?.dataUrl });
     const history = [...messages, userMessage]
       .filter((m) => !m.local && !m.isError && m.text)
       .slice(-MAX_HISTORY)
-      .map(({ role, text }) => ({ role, text }));
+      .map((m) => ({ role: m.role, text: historyText(m) }));
 
     setMessages((prev) => [...prev, userMessage]);
+    if (image) {
+      setPhoto(image.dataUrl);
+      setPendingImage(null);
+    }
     setIsTyping(true);
 
     const heightNum = Number(height);
@@ -110,6 +126,7 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: history,
+          image: image ? { data: image.data, mimeType: image.mimeType } : null,
           heightCm: height && Number.isFinite(heightNum) ? heightNum : null,
           bodyType,
         }),
@@ -150,21 +167,26 @@ export default function Home() {
     setInput("");
   }
 
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // 同じ写真を再選択できるように
-    if (!file || isTyping) return;
-    const url = URL.createObjectURL(file);
-    setPhoto(url);
-    // 写真はまだAIに送らない（Phase 2）。画面上の案内だけ出す。
-    setMessages((prev) => [
-      ...prev,
-      newMessage({ role: "user", text: "", image: url, local: true }),
-      newMessage({ role: "assistant", text: PHOTO_NOTICE, local: true }),
-    ]);
+    if (!file || isTyping || isCompressing) return;
+    setIsCompressing(true);
+    try {
+      setPendingImage(await compressImage(file));
+    } catch (err) {
+      const message =
+        err instanceof ImageCompressError ? err.message : "写真を読み込めませんでした。別の写真で試してみてください。";
+      setMessages((prev) => [
+        ...prev,
+        newMessage({ role: "assistant", text: message, isError: true, local: true }),
+      ]);
+    } finally {
+      setIsCompressing(false);
+    }
   }
 
-  const canSend = input.trim() !== "" && !isTyping;
+  const canSend = (input.trim() !== "" || pendingImage !== null) && !isTyping && !isCompressing;
 
   return (
     <div className="flex h-dvh flex-col bg-zinc-50 text-zinc-900">
@@ -222,13 +244,14 @@ export default function Home() {
           </div>
 
           {photo && (
-            <div className="relative shrink-0">
+            <div className="relative flex shrink-0 flex-col items-center gap-0.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photo}
-                alt="選択中の写真"
+                alt="今見ている服"
                 className="h-14 w-14 rounded-lg border border-zinc-200 object-cover"
               />
+              <span className="text-[10px] text-zinc-400">今見ている服</span>
               <button
                 type="button"
                 onClick={() => setPhoto(null)}
@@ -306,6 +329,34 @@ export default function Home() {
             ))}
           </div>
 
+          {(pendingImage || isCompressing) && (
+            <div className="flex items-center gap-2 px-4 pb-2 text-xs text-zinc-500">
+              {pendingImage ? (
+                <>
+                  <div className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={pendingImage.dataUrl}
+                      alt="送信する写真"
+                      className="h-12 w-12 rounded-lg border border-zinc-200 object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPendingImage(null)}
+                      aria-label="送信する写真を取り消す"
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] text-white"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <span>この写真を送ります。ひとこと添えても、そのまま送信してもOK</span>
+                </>
+              ) : (
+                <span>写真を準備中…</span>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="flex items-center gap-2 px-4">
             <input
               ref={fileInputRef}
@@ -317,7 +368,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isTyping}
+              disabled={isTyping || isCompressing}
               aria-label="写真を選ぶ"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 text-lg transition-colors active:bg-zinc-100 disabled:opacity-40"
             >
@@ -327,7 +378,7 @@ export default function Home() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="気になる服について話す…"
+              placeholder={pendingImage ? "ひとこと添える（空欄でもOK）" : "気になる服について話す…"}
               aria-label="メッセージ"
               enterKeyHint="send"
               className="min-w-0 flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-4 py-2 text-base outline-none focus:border-zinc-400"
