@@ -4,13 +4,17 @@ import { buildSystemPrompt } from "@/lib/fukutomoPrompt";
 
 // Phase 2-B: テキスト会話 + ミニカード + チップ（JSON出力）+ 写真1枚の解析。
 
-const DEFAULT_MODEL = "gemini-helium";
-const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+// 2026-12-22 にこのAPIキーのモデル一覧から実測で選定（画像入力 + JSON出力で安定して応答したもの）
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 const MAX_HISTORY = 12;
 const MAX_TEXT_LENGTH = 1000;
-const REQUEST_TIMEOUT_MS = 25_000;
+// 1モデルあたりの待ち時間。メイン＋待機＋フォールバックでも45秒以内に収まるようにする
+const REQUEST_TIMEOUT_MS = 20_000;
+const RETRY_DELAY_MIN_MS = 1_000;
+const RETRY_DELAY_JITTER_MS = 500;
 // 混雑・一時的な過負荷・タイムアウトとみなしてフォールバックするステータス
-// 429: 利用上限 / 503: 混雑 / 504: モデル側のタイムアウト（DEADLINE_EXCEEDED）
+// 429: 利用上限 / 503: 混雑 / 504: モデル側のタイムアウト（DEADLINE_EXCEEDED）またはこちら側のタイムアウト
 const BUSY_STATUSES = new Set([429, 503, 504]);
 // 画像は「今回送る1枚」だけ。base64 で約1.5MBまで（ブラウザ側で1024px・JPEGに圧縮済みの想定）
 const MAX_IMAGE_BASE64_LENGTH = 2_000_000;
@@ -32,8 +36,17 @@ function errorResponse(status: number, error: string) {
   return Response.json({ error }, { status });
 }
 
-function isBusyError(err: unknown): boolean {
-  return err instanceof ApiError && BUSY_STATUSES.has(err.status);
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// エラーをHTTPステータスに寄せる。こちら側のタイムアウト（中断）は 504 扱いにする
+function errorStatus(err: unknown): number | null {
+  if (err instanceof ApiError) return err.status;
+  // SDK の httpOptions.timeout 超過は DOMException(AbortError) で投げられる
+  const name = (err as { name?: unknown } | null)?.name;
+  if (name === "AbortError" || name === "TimeoutError") return 504;
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -118,27 +131,45 @@ export async function POST(request: Request) {
   const primaryModel = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
 
-  try {
-    let response;
-    try {
-      response = await generate(primaryModel);
-    } catch (err) {
-      if (!isBusyError(err) || fallbackModel === primaryModel) throw err;
-      console.warn(`Gemini ${primaryModel} is busy; falling back to ${fallbackModel}`);
-      response = await generate(fallbackModel);
-    }
+  // メイン → （1〜1.5秒待って）フォールバック の順に試す
+  const models = fallbackModel === primaryModel ? [primaryModel] : [primaryModel, fallbackModel];
+  let lastStatus: number | null = null;
 
-    const raw = response.text?.trim();
-    if (!raw) {
-      return errorResponse(500, "返答を作れませんでした。もう一度送ってみてください。");
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    if (i > 0) await sleep(RETRY_DELAY_MIN_MS + Math.random() * RETRY_DELAY_JITTER_MS);
+    const started = Date.now();
+    try {
+      const response = await generate(model);
+      const raw = response.text?.trim();
+      if (!raw) {
+        console.warn(`[chat] model=${model} empty response (${Date.now() - started}ms)`);
+        return errorResponse(500, "返答を作れませんでした。もう一度送ってみてください。");
+      }
+      if (i > 0) console.info(`[chat] fallback model=${model} ok (${Date.now() - started}ms)`);
+      // JSONが崩れていても画面を落とさないよう、失敗時は生テキストを reply にして返す
+      return Response.json(parseModelOutput(raw));
+    } catch (err) {
+      const status = errorStatus(err);
+      // ログにはモデル名・ステータス・所要時間だけを残す（会話内容やキーは出さない）
+      console.warn(
+        `[chat] model=${model} status=${status ?? "unknown"} (${Date.now() - started}ms)` +
+          (i + 1 < models.length && status !== null && BUSY_STATUSES.has(status)
+            ? " -> retry with fallback"
+            : ""),
+      );
+      if (status === null || !BUSY_STATUSES.has(status)) {
+        return errorResponse(500, "AIとの通信でエラーが起きました。時間をおいて試してください。");
+      }
+      lastStatus = status;
     }
-    // JSONが崩れていても画面を落とさないよう、失敗時は生テキストを reply にして返す
-    return Response.json(parseModelOutput(raw));
-  } catch (err) {
-    console.error("Gemini API error:", err instanceof ApiError ? err.status : "", err);
-    if (isBusyError(err)) {
-      return errorResponse(503, "AIが混み合っています。少し時間をおいて送ってみてください。");
-    }
-    return errorResponse(500, "AIとの通信でエラーが起きました。時間をおいて試してください。");
   }
+
+  if (lastStatus === 429) {
+    return errorResponse(
+      429,
+      "いまAIの利用上限に達しています。数分おいてから、もう一度送ってみてください。",
+    );
+  }
+  return errorResponse(503, "AIが混み合っています。少し時間をおいて送ってみてください。");
 }
