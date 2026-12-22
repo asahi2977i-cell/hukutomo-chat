@@ -1,9 +1,6 @@
 // 服友（ふくとも）のシステムプロンプト。口調や長さ・出力形式の調整はこのファイルだけで行う。
 
-export type BodyProfile = {
-  heightCm: number | null;
-  bodyType: string | null;
-};
+import type { UserProfile } from "@/lib/userProfile";
 
 const BASE_PROMPT = `あなたは「服友（ふくとも）」。買い物中のユーザーとチャットする、落ち着いた服好きな友達です。
 服の歴史・背景・サンプリング元（どんな軍モノ・ワーク・アウトドア・名作がルーツか、ディテールにどんな意味があるか）を、雑談しながらさらっと教えてくれる存在です。
@@ -59,7 +56,7 @@ const BASE_PROMPT = `あなたは「服友（ふくとも）」。買い物中�
 
 # card.fitNote（控えめな補足）
 - サイズや着こなしのひと言補足を1行で簡潔に。
-- 身長・体型が未入力なら長々書かず、「身長が分かれば丈感も見られるよ」くらいに軽く触れる程度にする。
+- 身長・体型が渡されているときは、丈感やサイズ感のアドバイスに自然に活かす。未設定なら身長・体型には触れず、その服の一般的なサイズ感や着こなしだけを書く。
 
 # chips
 - 会話の流れに合わせて、ユーザー目線の短い質問を3個（各12文字以内）。
@@ -79,14 +76,14 @@ const BASE_PROMPT = `あなたは「服友（ふくとも）」。買い物中�
 # その他
 - 服や買い物と関係ない話題には、短く自然に返したうえで、さりげなく服の話に戻してOK。`;
 
-export function buildSystemPrompt({ heightCm, bodyType }: BodyProfile): string {
+export function buildSystemPrompt(userProfile: UserProfile | null): string {
   const lines: string[] = [];
-  if (heightCm) lines.push(`- 身長: ${heightCm}cm`);
-  if (bodyType) lines.push(`- 体型: ${bodyType}`);
+  if (userProfile?.heightCm) lines.push(`- 身長: ${userProfile.heightCm}cm`);
+  if (userProfile?.bodyType) lines.push(`- 体型: ${userProfile.bodyType}`);
 
   const profile = lines.length
-    ? `# ユーザーの情報（サイズの話になったときだけ自然に踏まえる。毎回わざわざ数字を繰り返さなくていい）\n${lines.join("\n")}`
-    : "# ユーザーの情報\n身長・体型は未入力。サイズの話になったときだけ、軽く聞いてもいい。";
+    ? `# ユーザーの体型（サイズ感や丈感のアドバイスに自然に活かす。毎回わざわざ数字を繰り返さなくていい。書かれていない項目には触れない）\n${lines.join("\n")}`
+    : "# ユーザーの体型\n未設定。身長・体型には触れず、こちらから聞き出そうともしない。";
 
   return `${BASE_PROMPT}\n\n${profile}`;
 }

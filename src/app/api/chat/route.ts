@@ -1,6 +1,7 @@
 import { ApiError, GoogleGenAI, type Content } from "@google/genai";
 import { CHAT_RESPONSE_SCHEMA, parseModelOutput } from "@/lib/chatResponse";
 import { buildSystemPrompt } from "@/lib/fukutomoPrompt";
+import { parseUserProfile } from "@/lib/userProfile";
 
 // Phase 2-B: テキスト会話 + ミニカード + チップ（JSON出力）+ 写真1枚の解析。
 
@@ -28,8 +29,7 @@ type ChatImage = { data: string; mimeType: string };
 type ChatRequest = {
   messages?: ChatMessage[];
   image?: ChatImage | null;
-  heightCm?: number | null;
-  bodyType?: string | null;
+  userProfile?: unknown; // マイサイズ。設定されているときだけ届く
 };
 
 function errorResponse(status: number, error: string) {
@@ -104,17 +104,8 @@ export async function POST(request: Request) {
     });
   }
 
-  const heightCm =
-    typeof body.heightCm === "number" && body.heightCm >= 100 && body.heightCm <= 230
-      ? Math.round(body.heightCm)
-      : null;
-  const bodyType =
-    typeof body.bodyType === "string" && body.bodyType.trim()
-      ? body.bodyType.trim().slice(0, 20)
-      : null;
-
   const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: REQUEST_TIMEOUT_MS } });
-  const systemInstruction = buildSystemPrompt({ heightCm, bodyType });
+  const systemInstruction = buildSystemPrompt(parseUserProfile(body.userProfile));
 
   const generate = (model: string) =>
     ai.models.generateContent({

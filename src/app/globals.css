@@ -1,26 +1,33 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* 紙の下げ札と濃いチャコールのインクをイメージした配色（ライト固定） */
+@theme {
+  --color-paper: #f5f1e8; /* 画面の地 */
+  --color-card: #fffdf8; /* 札・カード */
+  --color-line: #ddd5c5; /* 枠線 */
+  --color-seam: #b8ab94; /* ステッチ風の破線 */
+  --color-ink: #2d2b29; /* 文字・主ボタン */
+  --color-muted: #6b645a; /* 補足の文字 */
+  --color-denim: #38506b; /* 差し色 */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-geist-sans), "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", sans-serif;
+}
+
+/* 入力欄は枠線の色でフォーカスを示すので対象外 */
+:focus-visible:not(input) {
+  outline: 2px solid var(--color-denim);
+  outline-offset: 2px;
 }
