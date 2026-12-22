@@ -5,9 +5,9 @@ import type { Verdict } from "@/lib/chatResponse";
 import type { FashionNote } from "@/lib/notes";
 
 export const VERDICT_STYLES: Record<Verdict, string> = {
-  アリ: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  一晩考えよう: "bg-amber-50 text-amber-700 ring-amber-200",
-  今回は見送り: "bg-paper text-muted ring-line",
+  アリ: "bg-ink text-card ring-ink",
+  一晩考えよう: "bg-card text-ink ring-ink",
+  今回は見送り: "bg-sub text-muted ring-line",
 };
 
 function formatDate(iso: string): string {
@@ -45,7 +45,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
         onClick={onClose}
         className="absolute inset-0 bg-black/30"
       />
-      <div className="relative flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-lg bg-card pb-[env(safe-area-inset-bottom)] shadow-xl">
+      <div className="relative flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-base font-bold">
             服ノート
@@ -54,7 +54,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-3 py-1 text-sm text-muted active:bg-paper"
+            className="rounded-full px-3 py-1 text-sm text-muted active:bg-sub"
           >
             閉じる
           </button>
@@ -62,7 +62,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {error && (
-            <p className="mb-3 rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
             </p>
           )}
@@ -79,24 +79,24 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
               {notes.map((note) => (
                 <li
                   key={note.id}
-                  className="flex gap-3 rounded-md border border-line bg-card p-3 text-sm"
+                  className="flex gap-3 rounded-xl border border-line bg-card p-3 text-sm"
                 >
                   {note.thumbnailData ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={note.thumbnailData}
                       alt=""
-                      className="h-20 w-20 shrink-0 rounded-sm border border-line object-cover"
+                      className="h-20 w-20 shrink-0 rounded-lg border border-line object-cover"
                     />
                   ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm bg-paper text-xs text-muted">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-sub text-xs text-muted">
                       写真なし
                     </div>
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`shrink-0 rounded-sm px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${VERDICT_STYLES[note.verdict]}`}
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${VERDICT_STYLES[note.verdict]}`}
                       >
                         {note.verdict}
                       </span>
@@ -109,7 +109,7 @@ export function NoteSheet({ open, notes, loading, error, deletingId, onClose, on
                         type="button"
                         onClick={() => onDelete(note)}
                         disabled={deletingId === note.id}
-                        className="rounded-full px-2 py-0.5 text-[11px] text-muted active:bg-paper disabled:opacity-40"
+                        className="rounded-full px-2 py-0.5 text-[11px] text-muted active:bg-sub disabled:opacity-40"
                       >
                         {deletingId === note.id ? "削除中…" : "削除"}
                       </button>

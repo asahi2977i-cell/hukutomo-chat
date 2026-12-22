@@ -35,11 +35,11 @@ export function SizeForm({
     <form
       id="size-form"
       onSubmit={handleSubmit}
-      className="mt-2 flex flex-col gap-3 rounded-md border border-line bg-card p-3 text-sm"
+      className="mt-2 flex flex-col gap-3 rounded-xl border border-line bg-card p-3 text-sm"
     >
       <label className="flex items-center gap-3">
         <span className="w-8 shrink-0 text-muted">身長</span>
-        <span className="flex items-center gap-1 rounded-sm border border-line bg-paper px-2 focus-within:border-ink">
+        <span className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2 focus-within:border-ink">
           <input
             type="number"
             inputMode="numeric"
@@ -65,7 +65,7 @@ export function SizeForm({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setBodyType(selected ? null : t)}
-                className={`rounded-sm border px-3 py-1.5 transition-colors ${
+                className={`rounded-lg border px-3 py-1.5 transition-colors ${
                   selected ? "border-ink bg-ink text-card" : "border-line bg-card"
                 }`}
               >
@@ -83,7 +83,7 @@ export function SizeForm({
               設定を消す
             </button>
           )}
-          <button type="submit" className="rounded-sm bg-ink px-4 py-1.5 font-bold text-card">
+          <button type="submit" className="rounded-lg bg-ink px-4 py-1.5 font-bold text-card">
             保存
           </button>
         </div>

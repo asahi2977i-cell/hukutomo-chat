@@ -1,14 +1,13 @@
 @import "tailwindcss";
 
-/* 紙の下げ札と濃いチャコールのインクをイメージした配色（ライト固定） */
+/* 白ベースのモノトーン配色（ライト固定） */
 @theme {
-  --color-paper: #f5f1e8; /* 画面の地 */
-  --color-card: #fffdf8; /* 札・カード */
-  --color-line: #ddd5c5; /* 枠線 */
-  --color-seam: #b8ab94; /* ステッチ風の破線 */
-  --color-ink: #2d2b29; /* 文字・主ボタン */
-  --color-muted: #6b645a; /* 補足の文字 */
-  --color-denim: #38506b; /* 差し色 */
+  --color-paper: #fafafa; /* 画面の地 */
+  --color-card: #ffffff; /* カード・ヘッダー */
+  --color-sub: #f4f4f5; /* サブ背景・押したとき */
+  --color-line: #e5e7eb; /* 枠線 */
+  --color-ink: #18181b; /* 文字・主ボタン */
+  --color-muted: #63636b; /* 補足の文字 */
 }
 
 @theme inline {
@@ -28,6 +27,6 @@ body {
 
 /* 入力欄は枠線の色でフォーカスを示すので対象外 */
 :focus-visible:not(input) {
-  outline: 2px solid var(--color-denim);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }

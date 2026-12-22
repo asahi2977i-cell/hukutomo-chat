@@ -4,7 +4,7 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from
 import { MiniCard, type SaveState } from "@/components/MiniCard";
 import { NoteSheet } from "@/components/NoteSheet";
 import { SizeForm, sizeLabel } from "@/components/SizeSettings";
-import { StartScreen } from "@/components/StartScreen";
+import { CameraIcon, StartScreen } from "@/components/StartScreen";
 import type { ChatCard, ChatResponse } from "@/lib/chatResponse";
 import {
   compressImage,
@@ -346,7 +346,7 @@ export default function Home() {
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
       {/* ヘッダー */}
-      <header className="shrink-0 border-b border-line bg-paper pt-[env(safe-area-inset-top)]">
+      <header className="shrink-0 border-b border-line bg-card pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 pb-1.5 pt-2.5">
           <div className="flex min-w-0 items-baseline gap-2">
             <h1 className="shrink-0 text-xl font-bold tracking-[0.12em]">服友</h1>
@@ -357,7 +357,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={resetConversation}
-                className="rounded-sm px-2.5 py-1.5 text-xs text-muted transition-colors active:bg-line"
+                className="rounded-lg px-2.5 py-1.5 text-xs text-muted transition-colors active:bg-sub"
               >
                 最初から
               </button>
@@ -366,11 +366,11 @@ export default function Home() {
               type="button"
               onClick={() => setNotesOpen(true)}
               aria-label={`服ノートを開く（${notes.length}件）`}
-              className="relative rounded-sm border border-seam bg-card px-3 py-1.5 text-xs font-bold transition-colors active:bg-line"
+              className="relative rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-bold transition-colors active:bg-sub"
             >
               ノート
               {notes.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-denim px-1 text-[10px] text-card">
+                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[10px] text-card">
                   {notes.length >= 50 ? "50+" : notes.length}
                 </span>
               )}
@@ -385,7 +385,7 @@ export default function Home() {
               type="button"
               onClick={() => setSizeOpen((open) => !open)}
               aria-expanded={sizeOpen}
-              className="rounded-sm border border-line px-2.5 py-1 text-xs text-muted transition-colors active:bg-line"
+              className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted transition-colors active:bg-sub"
             >
               {sizeLabel(userProfile)}
               <span aria-hidden className="ml-1.5">
@@ -397,7 +397,7 @@ export default function Home() {
                 <span className="text-[11px] text-muted">今見ている服</span>
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo} alt="今見ている服" className="h-11 w-11 rounded-sm border border-line object-cover" />
+                  <img src={photo} alt="今見ている服" className="h-11 w-11 rounded-lg border border-line object-cover" />
                   <button
                     type="button"
                     onClick={() => setPhoto(null)}
@@ -445,12 +445,12 @@ export default function Home() {
                 className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}
               >
                 <div
-                  className={`flex max-w-[88%] flex-col gap-2 whitespace-pre-wrap rounded-lg px-3.5 py-2.5 text-[15px] leading-relaxed ${
+                  className={`flex max-w-[88%] flex-col gap-2 whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
                     m.role === "user"
-                      ? "rounded-br-none bg-ink text-card"
+                      ? "rounded-br-sm bg-ink text-card"
                       : m.isError
-                        ? "rounded-bl-none border border-red-200 bg-red-50 text-red-700"
-                        : "rounded-bl-none border border-line bg-card"
+                        ? "rounded-bl-sm border border-red-200 bg-red-50 text-red-700"
+                        : "rounded-bl-sm border border-line bg-card"
                   }`}
                 >
                   {m.image && (
@@ -459,10 +459,10 @@ export default function Home() {
                       <img
                         src={m.image}
                         alt={m.sampleNote ? `体験サンプルのイラスト: ${m.sampleNote}` : "送信した服の写真"}
-                        className={`block h-auto w-auto max-w-full rounded-sm object-contain ${m.sampleNote ? "max-h-44" : "max-h-64"}`}
+                        className={`block h-auto w-auto max-w-full rounded-lg object-contain ${m.sampleNote ? "max-h-44" : "max-h-64"}`}
                       />
                       {m.sampleNote && (
-                        <span className="absolute left-1.5 top-1.5 rounded-sm bg-card px-1.5 py-0.5 text-[11px] font-bold leading-normal text-ink">
+                        <span className="absolute left-1.5 top-1.5 rounded-lg bg-card px-1.5 py-0.5 text-[11px] font-bold leading-normal text-ink">
                           サンプル
                         </span>
                       )}
@@ -478,11 +478,11 @@ export default function Home() {
 
             {isTyping && (
               <div className="flex justify-start" aria-live="polite">
-                <div className="flex items-center gap-2 rounded-lg rounded-bl-none border border-line bg-card px-4 py-2.5 text-sm text-muted">
+                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-line bg-card px-4 py-2.5 text-sm text-muted">
                   <span className="flex gap-1">
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-seam [animation-delay:-0.3s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-seam [animation-delay:-0.15s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-seam" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted" />
                   </span>
                   考え中...
                 </div>
@@ -508,7 +508,7 @@ export default function Home() {
                   type="button"
                   onClick={() => sendText(chip)}
                   disabled={isTyping || isCompressing}
-                  className="shrink-0 rounded-sm border border-seam bg-paper px-3 py-1.5 text-sm transition-colors active:bg-line disabled:opacity-40"
+                  className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm transition-colors active:bg-sub disabled:opacity-40"
                 >
                   {chip}
                 </button>
@@ -525,7 +525,7 @@ export default function Home() {
                     <img
                       src={pendingImage.dataUrl}
                       alt="送信する写真"
-                      className="h-12 w-12 rounded-sm border border-line object-cover"
+                      className="h-12 w-12 rounded-lg border border-line object-cover"
                     />
                     <button
                       type="button"
@@ -561,9 +561,9 @@ export default function Home() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isTyping || isCompressing}
                 aria-label="写真を選ぶ"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line text-lg transition-colors active:bg-paper disabled:opacity-40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line text-lg transition-colors active:bg-sub disabled:opacity-40"
               >
-                📷
+                <CameraIcon />
               </button>
             )}
             <input
@@ -579,7 +579,7 @@ export default function Home() {
               }
               aria-label="メッセージ"
               enterKeyHint="send"
-              className={`min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-base outline-none placeholder:text-[13px] placeholder:text-muted focus:border-ink ${
+              className={`min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-base outline-none placeholder:text-[13px] placeholder:text-muted focus:border-ink ${
                 hasConversation ? "bg-paper" : "bg-transparent"
               }`}
             />
@@ -588,7 +588,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={!canSend}
-                className="shrink-0 rounded-md bg-ink px-4 py-2.5 text-sm font-bold text-card transition-opacity disabled:opacity-35"
+                className="shrink-0 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-card transition-opacity disabled:opacity-35"
               >
                 送信
               </button>
