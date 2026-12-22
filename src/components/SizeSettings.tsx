@@ -15,10 +15,9 @@ export function sizeLabel(profile: UserProfile | null): string {
   return `マイサイズ：${parts.join("・")}`;
 }
 
-/** ヘッダーのボタン用。幅が限られるので1項目だけ見せる */
+/** ヘッダー用の短い表記。幅が限られるので1項目だけ見せる */
 export function sizeShortLabel(profile: UserProfile | null): string {
-  if (profile?.heightCm) return `${profile.heightCm}cm`;
-  return profile?.bodyType ?? "マイサイズ";
+  return profile ? `SIZE [${profile.heightCm ?? profile.bodyType}]` : "SIZE ▽";
 }
 
 /** マイサイズの入力欄。開くたびにマウントして、保存済みの値から始める */
@@ -41,7 +40,7 @@ export function SizeForm({
     <form
       id="size-form"
       onSubmit={handleSubmit}
-      className="mt-2.5 flex flex-col gap-3 rounded-2xl border border-zinc-200/80 bg-white/85 backdrop-blur-md p-3 text-sm"
+      className="mb-3 flex flex-col gap-3 rounded-2xl border border-zinc-200/80 bg-white/85 backdrop-blur-md p-3 text-sm"
     >
       <label className="flex items-center gap-3">
         <span className="w-8 shrink-0 text-muted">身長</span>

@@ -1,7 +1,6 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { MiniCard, type SaveState } from "@/components/MiniCard";
 import { NoteSheet } from "@/components/NoteSheet";
 import { SizeForm, sizeLabel, sizeShortLabel } from "@/components/SizeSettings";
@@ -102,7 +101,9 @@ export default function Home() {
   useEffect(() => {
     // 体験サンプルを開いた直後は、写真の吹き出しから順に読めるよう上端のままにする
     if (messages.length === 2 && messages[0].sampleNote) return;
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   }, [messages, isTyping]);
 
   function getClientId(): string {
@@ -346,26 +347,25 @@ export default function Home() {
 
   return (
     <div className="relative isolate flex h-dvh flex-col bg-grid text-ink">
-      {!hasConversation && <HeroBackdrop />}
-
       {/* ヘッダー */}
-      <header className="shrink-0 border-b border-zinc-200/80 bg-white/50 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-xl px-4 py-2.5">
+      <header className="shrink-0 border-b border-zinc-900/10 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto max-w-3xl px-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="shrink-0">
-              <h1 className="origin-left scale-x-115 text-xl font-extrabold leading-none tracking-[0.1em]">服友</h1>
-              <p className="mt-1.5 whitespace-nowrap text-[8px] font-medium leading-none tracking-[0.2em] text-zinc-500">
-                ARCHIVE &amp; ROOTS
+            <div className="flex shrink-0 items-center gap-2">
+              <h1 className="text-lg font-black leading-none tracking-tight">服友</h1>
+              <p
+                aria-hidden
+                className={`meta whitespace-nowrap text-[8px]! leading-[1.35] text-zinc-500 ${hasConversation ? "max-[374px]:hidden" : ""}`}
+              >
+                ARCHIVE
+                <br />
+                {"ENGINE // 03"}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-3.5">
               {hasConversation && (
-                <button
-                  type="button"
-                  onClick={resetConversation}
-                  className="rounded-full px-2 py-2 text-xs text-muted transition-colors active:bg-sub"
-                >
-                  最初から
+                <button type="button" onClick={resetConversation} aria-label="最初から（reset）" className="meta -mx-1.5 whitespace-nowrap px-1.5 py-3.5 font-medium transition-colors hover:text-accent active:text-accent text-zinc-500">
+                  Reset
                 </button>
               )}
               <button
@@ -373,9 +373,7 @@ export default function Home() {
                 onClick={() => setSizeOpen((open) => !open)}
                 aria-expanded={sizeOpen}
                 aria-label={sizeLabel(userProfile)}
-                className={`rounded-full border px-3 py-2 text-xs font-medium backdrop-blur-md transition-colors active:bg-sub ${
-                  sizeOpen ? "border-accent bg-white/75 text-accent" : "border-zinc-200/80 bg-white/75"
-                }`}
+                className={`meta -mx-1.5 whitespace-nowrap px-1.5 py-3.5 font-medium transition-colors hover:text-accent active:text-accent ${sizeOpen ? "text-accent" : ""}`}
               >
                 {sizeShortLabel(userProfile)}
               </button>
@@ -383,14 +381,9 @@ export default function Home() {
                 type="button"
                 onClick={() => setNotesOpen(true)}
                 aria-label={`服ノートを開く（${notes.length}件）`}
-                className="relative rounded-full border border-zinc-200/80 bg-white/75 backdrop-blur-md px-3 py-2 text-xs font-medium transition-colors active:bg-sub"
+                className="meta -mx-1.5 whitespace-nowrap px-1.5 py-3.5 font-medium transition-colors hover:text-accent active:text-accent"
               >
-                ノート
-                {notes.length > 0 && (
-                  <span className="absolute -right-1 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-card">
-                    {notes.length >= 50 ? "50+" : notes.length}
-                  </span>
-                )}
+                {`NOTE [${String(notes.length).padStart(2, "0")}]`}
               </button>
             </div>
           </div>
@@ -407,7 +400,7 @@ export default function Home() {
 
           {/* 今見ている服のピン */}
           {photo && (
-            <div className="mt-2.5 flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 pb-2.5 pt-1.5">
               <div className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo} alt="今見ている服" className="h-11 w-11 rounded-lg border border-line object-cover" />
@@ -429,7 +422,7 @@ export default function Home() {
       {/* 会話0件なら初期画面、始まったら会話欄（key を分けてスクロール位置を引き継がない） */}
       <main
         key={hasConversation ? "chat" : "start"}
-        className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+        className={`flex-1 overflow-y-auto overscroll-contain ${hasConversation ? "px-4 py-4" : ""}`}
       >
         {!hasConversation ? (
           <StartScreen
@@ -499,8 +492,8 @@ export default function Home() {
 
       {/* 下部固定: 返信チップ + 入力欄。初期画面では入力欄だけを控えめに出す */}
       <footer
-        className={`shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 ${
-          hasConversation ? "border-t border-zinc-200/80 bg-white/50" : ""
+        className={`shrink-0 border-t border-zinc-900/10 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 ${
+          hasConversation ? "bg-white/50" : "bg-white"
         }`}
       >
         <div className="mx-auto max-w-xl">

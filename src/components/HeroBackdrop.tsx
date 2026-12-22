@@ -1,4 +1,28 @@
-// 初期画面のヒーローカード背後に敷く装飾（コバルトブルーのオーラと等高線）。操作の邪魔はしない。
+"use client";
+
+import { useEffect, useRef } from "react";
+
+// 初期画面のステージ背景。方眼グリッド（中央だけ歪む）→ オーラ → 等高線 の順に重ねる。
+// 親（ステージ）の中心に置き、はみ出した分は StartScreen 側で切り取る。操作の邪魔はしない。
+
+const CELL = 22; // globals.css の bg-grid と同じ間隔
+const LENS_CELLS = 22; // 歪みメッシュの一辺（マス数）
+const LENS_SIZE = CELL * LENS_CELLS;
+const LENS_RADIUS = LENS_SIZE / 2;
+const LENS_STRENGTH = 0.3;
+
+// 中心ほど内側へ引き寄せる。端では0になり、周りの平らな方眼とつながる
+function warp(x: number, y: number): string {
+  const t = Math.max(0, 1 - (x * x + y * y) / (LENS_RADIUS * LENS_RADIUS));
+  const k = 1 - LENS_STRENGTH * t * t;
+  return `${(x * k + LENS_RADIUS).toFixed(1)} ${(y * k + LENS_RADIUS).toFixed(1)}`;
+}
+
+const MESH = Array.from({ length: LENS_CELLS }, (_, i) => {
+  const a = i * CELL - LENS_RADIUS;
+  const steps = Array.from({ length: LENS_CELLS + 1 }, (_, j) => j * CELL - LENS_RADIUS);
+  return `M${steps.map((b) => warp(a, b)).join("L")}M${steps.map((b) => warp(b, a)).join("L")}`;
+}).join("");
 
 const CONTOURS = [
   "M237,205C239 210 241 218 237 222C234 227 225 229 219 229C213 229 209 224 204 222C199 220 194 221 190 218C186 215 179 210 178 205C178 200 182 193 186 190C190 186 196 184 202 183C207 182 213 182 218 183C223 185 226 189 229 193C232 197 236 200 237 205Z",
@@ -14,14 +38,61 @@ const CONTOURS = [
   "M509,185C516 225 475 293 438 317C400 342 330 328 285 333C240 338 213 349 170 347C127 344 57 342 25 315C-7 289 -23 227 -20 185C-17 143 11 96 42 65C72 34 120 7 161 0C203 -6 249 13 289 26C329 39 364 50 401 76C438 103 503 145 509 185Z",
 ];
 
+const FOLLOW_LIMIT = 26; // オーラが指・カーソルに寄る最大距離（px）
+
 export function HeroBackdrop() {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // PCはカーソル、スマホはタップした位置へ、オーラをわずかに寄せる（なめらかさはCSSのtransition任せ）
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const follow = (e: PointerEvent) => {
+      const root = rootRef.current;
+      if (!root || (e.type === "pointermove" && e.pointerType !== "mouse")) return;
+      const x = (e.clientX / window.innerWidth) * 2 - 1;
+      const y = (e.clientY / window.innerHeight) * 2 - 1;
+      root.style.setProperty("--follow-x", `${(x * FOLLOW_LIMIT).toFixed(1)}px`);
+      root.style.setProperty("--follow-y", `${(y * FOLLOW_LIMIT).toFixed(1)}px`);
+    };
+    window.addEventListener("pointermove", follow, { passive: true });
+    window.addEventListener("pointerdown", follow, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      window.removeEventListener("pointerdown", follow);
+    };
+  }, []);
+
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      <div className="absolute left-1/2 top-0 h-[480px] w-[480px] -translate-x-1/2">
-        <div className="absolute -right-10 top-2 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgb(59_130_246/0.22),transparent_70%)] blur-2xl" />
-        <div className="absolute -left-6 top-40 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgb(59_130_246/0.18),transparent_70%)] blur-3xl" />
-        <div className="absolute left-0 top-0 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgb(113_113_122/0.16),transparent_70%)] blur-3xl" />
-        <svg viewBox="0 0 440 440" className="absolute inset-0 h-full w-full opacity-[0.18]" fill="none" stroke="#2563eb">
+    <div ref={rootRef} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10">
+      {/* 平らな方眼。一辺は CELL の偶数倍にして、中央のメッシュと線をそろえる */}
+      <div className="absolute -left-[1980px] -top-[1980px] h-[3960px] w-[3960px] bg-grid" />
+
+      <svg
+        viewBox={`0 0 ${LENS_SIZE} ${LENS_SIZE}`}
+        width={LENS_SIZE}
+        height={LENS_SIZE}
+        className="absolute max-w-none -translate-x-1/2 -translate-y-1/2 bg-white"
+      >
+        <defs>
+          <radialGradient id="hero-mesh" gradientUnits="userSpaceOnUse" cx={LENS_RADIUS} cy={LENS_RADIUS} r={LENS_RADIUS}>
+            <stop offset="0" stopColor="#2563eb" stopOpacity="0.34" />
+            <stop offset="0.6" stopColor="#1e3a8a" stopOpacity="0.16" />
+            <stop offset="1" stopColor="#0f172a" stopOpacity="0.05" />
+          </radialGradient>
+        </defs>
+        <path d={MESH} fill="none" stroke="url(#hero-mesh)" />
+      </svg>
+
+      <div className="hero-follow absolute">
+        <div className="absolute -left-[300px] -top-[300px] h-[600px] w-[600px]">
+          <div className="hero-breathe-slow absolute inset-0 bg-[radial-gradient(circle_at_36%_62%,rgb(24_24_27/0.2),rgb(24_24_27/0.07)_22%,transparent_39%)] will-change-transform" />
+          <div className="hero-breathe absolute inset-0 bg-[radial-gradient(circle_at_58%_42%,rgb(37_99_235/0.36),rgb(37_99_235/0.15)_26%,transparent_50%)] will-change-transform" />
+          <div className="hero-breathe-slow absolute inset-0 bg-[radial-gradient(circle_at_40%_36%,rgb(96_165_250/0.24),transparent_38%)] will-change-transform" />
+        </div>
+      </div>
+
+      <div className="hero-rotate absolute -left-[250px] -top-[250px] h-[500px] w-[500px] will-change-transform">
+        <svg viewBox="0 0 440 440" className="hero-swell h-full w-full overflow-visible opacity-25" fill="none" stroke="#2563eb" strokeWidth="0.8">
           {CONTOURS.map((d) => (
             <path key={d} d={d} />
           ))}

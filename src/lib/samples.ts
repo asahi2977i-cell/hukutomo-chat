@@ -6,7 +6,6 @@ import type { ChatCard } from "@/lib/chatResponse";
 export type Sample = {
   id: string;
   title: string;
-  hint: string;
   image: string;
   /** 続きの会話でAIに渡す、イラストの内容（画像そのものは送らない） */
   imageNote: string;
@@ -20,7 +19,6 @@ export const SAMPLES: Sample[] = [
   {
     id: "field-jacket",
     title: "古着ジャケットのルーツを見る",
-    hint: "4つポケットの上着",
     image: "/samples/field-jacket.svg",
     imageNote: "ジャケットの線画（色は不明）。胸と腰にフラップ付きポケットが4つ、肩にエポレット、前はジッパー",
     userText: "古着屋で見つけたこのジャケット、ルーツが気になる",
@@ -38,7 +36,6 @@ export const SAMPLES: Sample[] = [
   {
     id: "care-label",
     title: "品質表示タグから年代を読む",
-    hint: "洗濯マークと素材",
     image: "/samples/care-label.svg",
     imageNote:
       "日本語の品質表示タグ。「綿 100%」「日本製」の文字と、旧JISの洗濯マーク（洗濯機に40、アイロンに「中」の文字）",
@@ -57,7 +54,6 @@ export const SAMPLES: Sample[] = [
   {
     id: "shell-jacket",
     title: "アウトドア・テック系の元ネタを知る",
-    hint: "フード付きシェル",
     image: "/samples/shell-jacket.svg",
     imageNote:
       "フード付きシェルジャケットの線画（色は不明）。脇下に換気用ジッパー、高めの位置に縦のジッパーポケット、前もジッパー",
