@@ -45,12 +45,12 @@ function MiniCard({ card }: { card: ChatCard }) {
       </div>
       <dl className="mt-2.5 flex flex-col gap-2 border-t border-zinc-100 pt-2.5 leading-relaxed">
         <div>
-          <dt className="text-[11px] text-zinc-400">作りと背景</dt>
-          <dd className="text-zinc-700">{card.story}</dd>
+          <dt className="text-[11px] font-medium text-zinc-500">ルーツ・元ネタ</dt>
+          <dd className="text-zinc-800">{card.story}</dd>
         </div>
-        <div>
-          <dt className="text-[11px] text-zinc-400">サイズ感</dt>
-          <dd className="text-zinc-700">{card.fitNote}</dd>
+        <div className="text-xs">
+          <dt className="text-[11px] text-zinc-400">サイズ・ひとこと</dt>
+          <dd className="text-zinc-500">{card.fitNote}</dd>
         </div>
       </dl>
     </div>
