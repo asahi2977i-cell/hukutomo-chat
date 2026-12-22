@@ -1,10 +1,17 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
-import type { ChatCard, ChatResponse, Verdict } from "@/lib/chatResponse";
-import { compressImage, ImageCompressError, type CompressedImage } from "@/lib/imageCompress";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { NoteSheet, VERDICT_STYLES } from "@/components/NoteSheet";
+import type { ChatCard, ChatResponse } from "@/lib/chatResponse";
+import {
+  compressImage,
+  ImageCompressError,
+  makeThumbnail,
+  type CompressedImage,
+} from "@/lib/imageCompress";
+import type { FashionNote } from "@/lib/notes";
 
-// Phase 2-B: テキスト会話 + ミニカード + チップ更新 + 写真1枚の解析。
+// Phase 3: テキスト会話 + ミニカード + 写真1枚の解析 + 服ノート（Supabase 保存）。
 
 type Message = {
   id: number;
@@ -12,6 +19,7 @@ type Message = {
   text: string;
   image?: string; // 圧縮後の data URL（表示用。APIへは送信したターンだけ渡す）
   card?: ChatCard;
+  sourceImage?: string; // カードを出したターンにユーザーが送った写真（ノートのサムネ用）
   // AIに履歴として渡さないメッセージ（あいさつ・エラー・写真の案内など）
   local?: boolean;
   isError?: boolean;
@@ -27,13 +35,34 @@ const DEFAULT_CHIPS = [
   "今回は見送る理由",
 ];
 
-const VERDICT_STYLES: Record<Verdict, string> = {
-  アリ: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  一晩考えよう: "bg-amber-50 text-amber-700 ring-amber-200",
-  今回は見送り: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-};
+type SaveState = { status: "saving" } | { status: "saved"; noteId: string };
 
-function MiniCard({ card }: { card: ChatCard }) {
+const CLIENT_ID_KEY = "fukutomo:clientId";
+
+// 端末ごとの匿名ID。初回だけ作って localStorage に保持する
+function getOrCreateClientId(): string {
+  const saved = localStorage.getItem(CLIENT_ID_KEY);
+  if (saved) return saved;
+  const id =
+    typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : // http で開いたとき（実機のLAN確認など）は randomUUID が使えないので自前で作る
+        "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+          (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16),
+        );
+  localStorage.setItem(CLIENT_ID_KEY, id);
+  return id;
+}
+
+function MiniCard({
+  card,
+  saveState,
+  onSave,
+}: {
+  card: ChatCard;
+  saveState?: SaveState;
+  onSave: () => void;
+}) {
   return (
     <div className="w-full max-w-[80%] rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm shadow-sm">
       <div className="flex items-center gap-2">
@@ -54,6 +83,16 @@ function MiniCard({ card }: { card: ChatCard }) {
           <dd className="text-zinc-500">{card.fitNote}</dd>
         </div>
       </dl>
+      <div className="mt-1.5 flex justify-end">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!!saveState}
+          className="rounded-full px-2.5 py-1 text-[11px] text-zinc-500 ring-1 ring-inset ring-zinc-200 transition-colors active:bg-zinc-100 disabled:text-zinc-400 disabled:ring-zinc-100"
+        >
+          {saveState?.status === "saved" ? "保存済み ✓" : saveState?.status === "saving" ? "保存中…" : "ノートに保存"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -88,6 +127,14 @@ export default function Home() {
   const [isCompressing, setIsCompressing] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [chips, setChips] = useState<string[]>(DEFAULT_CHIPS);
+  // 服ノート
+  const [notes, setNotes] = useState<FashionNote[]>([]);
+  const [notesLoading, setNotesLoading] = useState(true);
+  const [notesError, setNotesError] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [saveStates, setSaveStates] = useState<Record<number, SaveState>>({});
+  const clientIdRef = useRef<string | null>(null);
 
   const nextId = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -96,6 +143,106 @@ export default function Home() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
+
+  function getClientId(): string {
+    clientIdRef.current ??= getOrCreateClientId();
+    return clientIdRef.current;
+  }
+
+  // 起動時にノート一覧を読み込む（ヘッダーの件数バッジ用）
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        clientIdRef.current ??= getOrCreateClientId();
+        const res = await fetch(`/api/notes?clientId=${encodeURIComponent(clientIdRef.current)}`);
+        const data = (await res.json().catch(() => ({}))) as { notes?: FashionNote[]; error?: string };
+        if (cancelled) return;
+        if (!res.ok || !Array.isArray(data.notes)) {
+          setNotesError(data.error || "ノートを読み込めませんでした。");
+        } else {
+          setNotes(data.notes);
+          setNotesError(null);
+        }
+      } catch {
+        if (!cancelled) setNotesError("ノートを読み込めませんでした。電波の状態を確認してください。");
+      } finally {
+        if (!cancelled) setNotesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveCard(message: Message) {
+    const card = message.card;
+    if (!card || saveStates[message.id]) return;
+    setSaveStates((prev) => ({ ...prev, [message.id]: { status: "saving" } }));
+    try {
+      let thumbnailData: string | null = null;
+      if (message.sourceImage) {
+        // サムネ作成に失敗しても、カードの文字だけは保存する
+        thumbnailData = await makeThumbnail(message.sourceImage).catch(() => null);
+      }
+      const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: getClientId(), ...card, thumbnailData }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { note?: FashionNote; error?: string };
+      if (!res.ok || !data.note) throw new Error(data.error || "ノートに保存できませんでした。");
+      const note = data.note;
+      setNotes((prev) => [note, ...prev]);
+      setSaveStates((prev) => ({ ...prev, [message.id]: { status: "saved", noteId: note.id } }));
+    } catch (err) {
+      setSaveStates((prev) => {
+        const next = { ...prev };
+        delete next[message.id];
+        return next;
+      });
+      setMessages((prev) => [
+        ...prev,
+        newMessage({
+          role: "assistant",
+          text: err instanceof Error && !(err instanceof TypeError) ? err.message : "ノートに保存できませんでした。電波の状態を確認してください。",
+          isError: true,
+          local: true,
+        }),
+      ]);
+    }
+  }
+
+  async function deleteNote(note: FashionNote) {
+    if (deletingId) return;
+    if (!window.confirm(`「${note.headline}」をノートから削除しますか？`)) return;
+    setDeletingId(note.id);
+    try {
+      const params = new URLSearchParams({ id: note.id, clientId: getClientId() });
+      const res = await fetch(`/api/notes?${params}`, { method: "DELETE" });
+      // 404 はすでに消えているので、一覧からは外す
+      if (!res.ok && res.status !== 404) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "削除できませんでした。");
+      }
+      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      // 会話中のカードを再び保存できるように戻す
+      setSaveStates((prev) => {
+        const next = { ...prev };
+        for (const [key, state] of Object.entries(next)) {
+          if (state.status === "saved" && state.noteId === note.id) delete next[Number(key)];
+        }
+        return next;
+      });
+      setNotesError(null);
+    } catch (err) {
+      setNotesError(err instanceof Error && !(err instanceof TypeError) ? err.message : "削除できませんでした。電波の状態を確認してください。");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const closeNotes = useCallback(() => setNotesOpen(false), []);
 
   function newMessage(m: Omit<Message, "id">): Message {
     return { id: nextId.current++, ...m };
@@ -140,7 +287,12 @@ export default function Home() {
       const reply = data.reply;
       setMessages((prev) => [
         ...prev,
-        newMessage({ role: "assistant", text: reply, card: data.card ?? undefined }),
+        newMessage({
+          role: "assistant",
+          text: reply,
+          card: data.card ?? undefined,
+          sourceImage: data.card ? image?.dataUrl : undefined,
+        }),
       ]);
       // 有効なチップが返ってきたときだけ更新（無いときは今のチップを維持）
       if (Array.isArray(data.chips) && data.chips.length > 0) setChips(data.chips);
@@ -192,9 +344,24 @@ export default function Home() {
     <div className="flex h-dvh flex-col bg-zinc-50 text-zinc-900">
       {/* ヘッダー */}
       <header className="shrink-0 border-b border-zinc-200 bg-white pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-xl items-baseline justify-between px-4 py-2.5">
-          <h1 className="text-lg font-bold tracking-wide">服友</h1>
-          <p className="text-xs text-zinc-500">服好きな友達に、ちょっと相談</p>
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-2">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="text-lg font-bold tracking-wide">服友</h1>
+            <p className="truncate text-xs text-zinc-500">服好きな友達に、ちょっと相談</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotesOpen(true)}
+            aria-label={`服ノートを開く（${notes.length}件）`}
+            className="relative shrink-0 rounded-full border border-zinc-200 px-3 py-1 text-xs text-zinc-600 transition-colors active:bg-zinc-100"
+          >
+            ノート
+            {notes.length > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-medium text-white">
+                {notes.length >= 50 ? "50+" : notes.length}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* 上部ピン（固定表示） */}
@@ -287,12 +454,14 @@ export default function Home() {
                   <img
                     src={m.image}
                     alt="送信した服の写真"
-                    className="max-h-56 w-auto rounded-lg object-contain"
+                    className="block h-auto max-h-64 w-auto max-w-full self-start rounded-lg object-contain"
                   />
                 )}
                 {m.text && <span>{m.text}</span>}
               </div>
-              {m.card && <MiniCard card={m.card} />}
+              {m.card && (
+                <MiniCard card={m.card} saveState={saveStates[m.id]} onSave={() => void saveCard(m)} />
+              )}
             </div>
           ))}
 
@@ -393,6 +562,16 @@ export default function Home() {
           </form>
         </div>
       </footer>
+
+      <NoteSheet
+        open={notesOpen}
+        notes={notes}
+        loading={notesLoading}
+        error={notesError}
+        deletingId={deletingId}
+        onClose={closeNotes}
+        onDelete={(note) => void deleteNote(note)}
+      />
     </div>
   );
 }

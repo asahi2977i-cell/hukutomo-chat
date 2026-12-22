@@ -72,3 +72,28 @@ export async function compressImage(file: File): Promise<CompressedImage> {
   }
   return { data, mimeType: "image/jpeg", dataUrl };
 }
+
+const THUMB_LONG_SIDE = 360;
+const THUMB_QUALITY = 0.7;
+
+/** 表示中の写真（data URL）から、ノート保存用の小さなサムネ（長辺360px・JPEG 0.7）を作る */
+export function makeThumbnail(dataUrl: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      const scale = Math.min(1, THUMB_LONG_SIDE / Math.max(w, h));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new ImageCompressError("サムネイルを作れませんでした。"));
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", THUMB_QUALITY));
+    };
+    img.onerror = () => reject(new ImageCompressError("サムネイルを作れませんでした。"));
+    img.src = dataUrl;
+  });
+}
