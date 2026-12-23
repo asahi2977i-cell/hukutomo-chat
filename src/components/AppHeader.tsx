@@ -15,10 +15,10 @@ export function AppHeader({ noteCount, onOpenNotes }: { noteCount: number; onOpe
         <div className="flex h-12 items-center justify-between gap-2">
           <div className="flex shrink-0 items-center gap-2">
             <h1 className="text-lg font-black leading-none tracking-tight">服友</h1>
-            <p aria-hidden className="meta whitespace-nowrap text-[8px]! leading-[1.35] text-muted max-[339px]:hidden">
-              ARCHIVE
+            <p className="whitespace-nowrap text-[9px] leading-[1.4] text-muted max-[359px]:hidden">
+              服好きな友達に、
               <br />
-              ENGINE
+              ちょっと相談
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1 text-[11px]">
@@ -34,10 +34,10 @@ export function AppHeader({ noteCount, onOpenNotes }: { noteCount: number; onOpe
             <button
               type="button"
               onClick={onOpenNotes}
-              aria-label={`服ノートを開く（${noteCount}件）`}
+              aria-label={`ノートを開く（${noteCount}件）`}
               className="-mr-2 h-11 whitespace-nowrap px-2 font-mono font-medium"
             >
-              {`図鑑 [${String(noteCount).padStart(2, "0")}]`}
+              {`ノート [${String(noteCount).padStart(2, "0")}]`}
             </button>
           </div>
         </div>

@@ -42,7 +42,9 @@ export function NoteDetailSheet({
       <div aria-hidden onClick={onClose} className="fade-in absolute inset-0 bg-zinc-950/40" />
       <div ref={panelRef} tabIndex={-1} className="sheet-in relative outline-none! flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-3xl bg-white">
         <div className="flex shrink-0 items-center justify-between py-1.5 pl-5 pr-3">
-          <span className="meta text-muted">Archive {formatNoteDate(note.createdAt)}</span>
+          <span className="text-xs text-muted">
+            <span className="font-mono">{formatNoteDate(note.createdAt)}</span> にメモ
+          </span>
           <button type="button" onClick={onClose} className="h-11 rounded-full px-3 text-sm font-medium">
             閉じる
           </button>
@@ -60,11 +62,11 @@ export function NoteDetailSheet({
           <h2 className="pb-4 pt-2.5 text-xl font-black leading-snug tracking-tight">{note.headline}</h2>
           <dl>
             <div className="border-t border-line py-3.5">
-              <dt className="text-xs text-muted">ルーツ・元ネタ</dt>
+              <dt className="text-xs text-muted">由来・元ネタ</dt>
               <dd className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{note.story}</dd>
             </div>
             <div className="border-t border-line py-3.5">
-              <dt className="text-xs text-muted">ひとこと</dt>
+              <dt className="text-xs text-muted">サイズ・着こなし</dt>
               <dd className="mt-1 text-[15px] leading-relaxed">{note.fitNote}</dd>
             </div>
           </dl>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatCard } from "@/lib/chatResponse";
+import { MAX_WARDROBE_ITEMS, type ChatCard, type WardrobeItem } from "@/lib/chatResponse";
 import { makeThumbnail } from "@/lib/imageCompress";
 import type { FashionNote } from "@/lib/notes";
 
@@ -138,7 +138,13 @@ export function useNotes() {
     }
   }
 
-  return { notes, loading, error, deletingId, saveStates, save, remove };
+  // 毎回の相談に添える要約。読み込めていないときは「0件」と区別するため undefined
+  const wardrobe: WardrobeItem[] | undefined =
+    loading || (error && !notes.length)
+      ? undefined
+      : notes.slice(0, MAX_WARDROBE_ITEMS).map((n) => ({ headline: n.headline, roots: n.story, verdict: n.verdict }));
+
+  return { notes, wardrobe, loading, error, deletingId, saveStates, save, remove };
 }
 
 export type NotesStore = ReturnType<typeof useNotes>;

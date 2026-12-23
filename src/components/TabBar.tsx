@@ -1,12 +1,12 @@
-import { ArchiveIcon, ChatIcon, CompareIcon, ScanIcon } from "@/components/ui";
+import { ArchiveIcon, CameraIcon, ChatIcon, CompareIcon } from "@/components/ui";
 
-export type Tab = "scan" | "notes" | "compare" | "chat";
+export type Tab = "show" | "notes" | "compare" | "chat";
 
 const TABS = [
-  { id: "scan", label: "スキャン", Icon: ScanIcon },
-  { id: "notes", label: "服ノート", Icon: ArchiveIcon },
-  { id: "compare", label: "2着比較", Icon: CompareIcon },
-  { id: "chat", label: "相談AI", Icon: ChatIcon },
+  { id: "show", label: "見せる", Icon: CameraIcon },
+  { id: "notes", label: "ノート", Icon: ArchiveIcon },
+  { id: "compare", label: "どっち買い", Icon: CompareIcon },
+  { id: "chat", label: "トーク", Icon: ChatIcon },
 ] as const;
 
 /** 画面下に重ねるタブバー。高さは globals.css の --tabbar と合わせている */

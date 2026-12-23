@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
-import { CameraIcon, FinderCorners, SaveButton, ScanLine, ScanStatus, SectionTitle } from "@/components/ui";
+import { CameraIcon, SaveButton, ScanLine, Thinking } from "@/components/ui";
 import { postChat } from "@/lib/chatClient";
 import type { ChatCard, CompareSide, Comparison } from "@/lib/chatResponse";
 import { compressImage, ImageCompressError } from "@/lib/imageCompress";
@@ -19,7 +19,7 @@ type Result = {
   photos: Record<SlotId, string>;
 };
 
-const WINNER_LABEL = { A: "ITEM A 推し", B: "ITEM B 推し", depends: "用途しだい" } as const;
+const WINNER_LABEL = { A: "A 推し", B: "B 推し", depends: "用途しだい" } as const;
 
 function toCard(side: CompareSide, isWinner: boolean): ChatCard {
   return {
@@ -30,14 +30,14 @@ function toCard(side: CompareSide, isWinner: boolean): ChatCard {
   };
 }
 
-/** 相談AIに引き継ぐ、比較結果の要約 */
+/** トークに引き継ぐ、比較結果の要約 */
 function summarize({ reply, comparison }: Result): string {
   if (!comparison) return `2着を比較した結果: ${reply}`;
-  const side = (id: SlotId, s: CompareSide) => `ITEM ${id}「${s.name}」推し: ${s.pros} 気になる点: ${s.cons} ルーツ: ${s.roots}`;
+  const side = (id: SlotId, s: CompareSide) => `${id}「${s.name}」推し: ${s.pros} 気になる点: ${s.cons} ルーツ: ${s.roots}`;
   return `2着を比較した結果: ${WINNER_LABEL[comparison.winner]}。${reply}\n${side("A", comparison.a)}\n${side("B", comparison.b)}`;
 }
 
-/** 2着比較（どっち買い？）タブ。タブを切り替えても選んだ写真と結果を保つため、常にマウントしておく */
+/** どっち買いタブ。タブを切り替えても選んだ写真と結果を保つため、常にマウントしておく */
 export function CompareView({
   store,
   profile,
@@ -100,6 +100,7 @@ export function CompareView({
         mode: "compare",
         messages: [{ role: "user", text: `この2着、どっち買い？${concerns ? `\n迷ってるポイント: ${concerns}` : ""}` }],
         images: [pair.A, pair.B],
+        wardrobeSummary: store.wardrobe,
         ...(profile ? { userProfile: profile } : {}),
       });
       setResult({ run: ++runRef.current, reply: data.reply, comparison: data.comparison ?? null, photos: pair });
@@ -123,9 +124,8 @@ export function CompareView({
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-6 pt-6">
-      <SectionTitle en="Versus" ja="2着比較" />
       <h2 className="text-[28px] font-black leading-tight tracking-tight">どっち買い？</h2>
-      <p className="mt-1.5 text-sm text-muted">迷ってる2着を並べるだけ。友達目線で選ぶよ。</p>
+      <p className="mt-1.5 text-sm text-muted">2着並べて、一緒に迷おう。</p>
 
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" data-testid="compare-camera" />
       <input ref={libraryRef} type="file" accept="image/*" onChange={handleFile} className="hidden" data-testid="compare-library" />
@@ -135,24 +135,23 @@ export function CompareView({
           {SLOTS.map((id) => {
             const photo = photos[id];
             return (
-              <div key={id} role="group" aria-label={`ITEM ${id}`} className="min-w-0">
+              <div key={id} role="group" aria-label={id} className="min-w-0">
                 <div className="relative flex aspect-[3/4] flex-col items-center justify-center overflow-hidden rounded-2xl border border-line bg-white">
                   {photo ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photo} alt={`ITEM ${id} の写真`} className="absolute inset-0 h-full w-full object-cover" />
+                      <img src={photo} alt={`${id} の写真`} className="absolute inset-0 h-full w-full object-cover" />
                       {analyzing && <ScanLine />}
-                      <span className="meta absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2 py-0.5 font-bold">Item {id}</span>
+                      <span className="absolute left-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 font-mono text-xs font-bold">{id}</span>
                     </>
                   ) : (
                     <>
-                      <FinderCorners className="inset-2.5 text-zinc-400" />
-                      <span className="meta">Item {id}</span>
+                      <span aria-hidden className="font-mono text-2xl font-medium text-muted">{id}</span>
                       <button
                         type="button"
                         onClick={() => pick(id, "camera")}
                         disabled={busy}
-                        aria-label={`ITEM ${id} を撮る`}
+                        aria-label={`${id} を撮る`}
                         className="mt-3 flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-[13px] font-bold text-white"
                       >
                         <CameraIcon className="h-[18px] w-[18px]" />
@@ -162,7 +161,7 @@ export function CompareView({
                         type="button"
                         onClick={() => pick(id, "library")}
                         disabled={busy}
-                        aria-label={`ITEM ${id} の写真を選ぶ`}
+                        aria-label={`${id} の写真を選ぶ`}
                         className="mt-1 h-11 px-4 text-[13px] font-medium"
                       >
                         写真を選ぶ
@@ -175,7 +174,7 @@ export function CompareView({
                     type="button"
                     onClick={() => pick(id, "library")}
                     disabled={busy}
-                    aria-label={`ITEM ${id} を差し替える`}
+                    aria-label={`${id} を差し替える`}
                     className="h-11 w-full text-xs text-muted"
                   >
                     {loadingSlot === id ? "準備中…" : "差し替える"}
@@ -226,11 +225,11 @@ export function CompareView({
 
         {analyzing ? (
           <div className="mt-5 flex h-14 items-center">
-            <ScanStatus kind="compare" />
+            <Thinking>2着じっくり見比べてるよ…</Thinking>
           </div>
         ) : (
           <button type="submit" disabled={busy || !ready} className="btn-primary mt-5 h-14 w-full text-[15px] font-bold">
-            {ready ? "どっち買い？を解析する" : "2着の写真を入れてね"}
+            {ready ? "どっちがいいか聞く" : "2着の写真を入れてね"}
           </button>
         )}
       </form>
@@ -239,15 +238,10 @@ export function CompareView({
         <div ref={resultRef} className="rise-in scroll-mt-4 pt-8">
           <section className="rounded-2xl border border-line bg-white">
             <div className="p-4">
-              <div className="flex items-center justify-between gap-3">
-                <span aria-hidden className="meta text-muted">
-                  Versus sheet
-                </span>
-                {comparison && (
-                  <span className="rounded-full bg-accent px-3 py-1 text-xs font-bold text-white">{WINNER_LABEL[comparison.winner]}</span>
-                )}
-              </div>
-              <p className="whitespace-pre-line pt-3 text-[17px] font-bold leading-relaxed tracking-tight">{result.reply}</p>
+              {comparison && (
+                <span className="mb-3 inline-block rounded-full bg-accent px-3 py-1 text-xs font-bold text-white">{WINNER_LABEL[comparison.winner]}</span>
+              )}
+              <p className="whitespace-pre-line text-[17px] font-bold leading-relaxed tracking-tight">{result.reply}</p>
             </div>
             {comparison && (
               <div className="grid grid-cols-2 border-t border-line">
@@ -263,13 +257,13 @@ export function CompareView({
                         alt=""
                         className={`aspect-square w-full rounded-xl object-cover ${isWinner ? "outline-2 outline-offset-2 outline-accent" : ""}`}
                       />
-                      <span className={`meta mt-3 ${isWinner ? "font-bold text-accent" : "text-muted"}`}>Item {id}</span>
+                      <span className={`mt-3 font-mono text-xs ${isWinner ? "font-bold text-accent" : "text-muted"}`}>{id}</span>
                       <h3 className="mt-0.5 text-sm font-black leading-snug tracking-tight">{side.name}</h3>
                       <dl className="flex-1 pt-3 text-[13px] leading-relaxed">
                         {[
                           ["推しポイント", side.pros],
                           ["気になる点", side.cons],
-                          ["ルーツ・特徴", side.roots],
+                          ["由来・特徴", side.roots],
                         ].map(([label, text]) => (
                           <div key={label} className="border-t border-line py-2.5">
                             <dt className="text-[11px] text-muted">{label}</dt>
@@ -286,7 +280,7 @@ export function CompareView({
           </section>
           <button
             type="button"
-            onClick={() => onAsk({ label: "2着比較の結果", text: summarize(result) })}
+            onClick={() => onAsk({ label: "どっち買いの結果", text: summarize(result) })}
             className="btn-primary mt-3 h-12 w-full text-sm font-bold"
           >
             続けて相談する

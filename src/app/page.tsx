@@ -6,17 +6,16 @@ import { ChatView, type ChatContext, type Message } from "@/components/ChatView"
 import { CompareView } from "@/components/CompareView";
 import { NoteDetailSheet } from "@/components/NoteDetailSheet";
 import { NotesView } from "@/components/NotesView";
-import { ScanView } from "@/components/ScanView";
+import { ShowView } from "@/components/ShowView";
 import { TabBar, type Tab } from "@/components/TabBar";
 import { postChat } from "@/lib/chatClient";
-import { MAX_WARDROBE_ITEMS, type ChatMode } from "@/lib/chatResponse";
 import { compressImage, ImageCompressError, type CompressedImage } from "@/lib/imageCompress";
 import type { FashionNote } from "@/lib/notes";
 import type { Sample } from "@/lib/samples";
 import { useNotes } from "@/lib/useNotes";
 import { useUserProfile } from "@/lib/useUserProfile";
 
-// 4タブ（スキャン・服ノート・2着比較・相談AI）の切り替えと、会話の送受信をまとめる。
+// 4タブ（見せる・ノート・どっち買い・トーク）の切り替えと、会話の送受信をまとめる。
 
 const STARTER_CHIPS = ["M-65って何が名作？", "古着のサイズの選び方", "黒以外の上着なら？"];
 const DEFAULT_CHIPS = ["サイズ感を深掘り", "作りの背景ある？", "合わせるなら何色？", "今回は見送る理由"];
@@ -24,13 +23,8 @@ const CONTEXT_CHIPS = ["何と合わせる？", "ルーツを詳しく", "長く
 
 const MAX_HISTORY = 12;
 
-// 写真だけ送ったときにAIへ渡す既定メッセージ
-const PHOTO_ONLY_TEXT: Record<ChatMode, string> = {
-  standard: "この服、どう思う？",
-  care_tag: "このタグから、年代や作りを読み解いて",
-  wardrobe_match: "この服、手持ちと合いそう？",
-  compare: "この2着、どっち買い？",
-};
+// 写真だけ送ったときにAIへ渡す既定メッセージ。服かタグかは服友が見分ける
+const PHOTO_ONLY_TEXT = "これ、どう思う？";
 
 // 履歴用テキスト。画像は再送しないので、写真を送ったこととカードの中身を文字で残す
 function historyText(m: Message): string {
@@ -46,15 +40,15 @@ function historyText(m: Message): string {
 }
 
 export default function Home() {
-  const [tab, setTab] = useState<Tab>("scan");
+  const [tab, setTab] = useState<Tab>("show");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [pendingImage, setPendingImage] = useState<CompressedImage | null>(null); // 相談AIで次に送る1枚
+  const [pendingImage, setPendingImage] = useState<CompressedImage | null>(null); // トークで次に送る1枚
   const [context, setContext] = useState<ChatContext | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [chips, setChips] = useState<string[]>(STARTER_CHIPS);
-  const [scanError, setScanError] = useState<string | null>(null);
+  const [showError, setShowError] = useState<string | null>(null);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
 
   const userProfile = useUserProfile();
@@ -66,33 +60,21 @@ export default function Home() {
   const nextId = useRef(1);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
-  // 写真を選んだあとの扱い。null は相談AIの入力欄に添付するだけ
-  const scanModeRef = useRef<ChatMode | null>(null);
+  // 写真を選んだらすぐ送るか（見せるタブ）、入力欄に添付するだけか（トーク）
+  const sendNowRef = useRef(false);
 
   function newMessage(m: Omit<Message, "id">): Message {
     return { id: nextId.current++, ...m };
   }
 
-  function wardrobeSummary() {
-    // 読み込めていないときは「0件」と区別するため渡さない
-    if (store.loading || (store.error && !store.notes.length)) return undefined;
-    return store.notes
-      .slice(0, MAX_WARDROBE_ITEMS)
-      .map((n) => ({ headline: n.headline, roots: n.story, verdict: n.verdict }));
-  }
-
-  async function send(text: string, image: CompressedImage | null, requestedMode?: ChatMode) {
+  async function send(text: string, image: CompressedImage | null) {
     if (isTyping) return;
-    // 相性診断のあとの文字だけの質問は、手持ちの情報を渡したまま続ける
-    const lastMode = messages.findLast((m) => m.role === "user")?.mode;
-    const mode = requestedMode ?? (!image && !context && lastMode === "wardrobe_match" ? "wardrobe_match" : "standard");
-    const trimmed = text.trim() || (image ? PHOTO_ONLY_TEXT[mode] : "");
+    const trimmed = text.trim() || (image ? PHOTO_ONLY_TEXT : "");
     if (!trimmed) return;
 
     const userMessage = newMessage({
       role: "user",
       text: trimmed,
-      mode,
       image: image?.dataUrl,
       context: context ?? undefined,
     });
@@ -109,9 +91,8 @@ export default function Home() {
     try {
       const data = await postChat({
         messages: history,
-        mode,
         ...(image ? { image: { data: image.data, mimeType: image.mimeType } } : {}),
-        ...(mode === "wardrobe_match" ? { wardrobeSummary: wardrobeSummary() } : {}),
+        wardrobeSummary: store.wardrobe,
         ...(userProfile ? { userProfile } : {}),
       });
       if (session !== sessionRef.current) return;
@@ -120,7 +101,6 @@ export default function Home() {
         newMessage({
           role: "assistant",
           text: data.reply,
-          mode,
           card: data.card ?? undefined,
           sourceImage: data.card ? image?.dataUrl : undefined,
         }),
@@ -143,8 +123,8 @@ export default function Home() {
     setPendingImage(null);
   }
 
-  function pickPhoto(mode: ChatMode | null, source: "camera" | "library") {
-    scanModeRef.current = mode;
+  function pickPhoto(source: "camera" | "library", sendNow: boolean) {
+    sendNowRef.current = sendNow;
     (source === "camera" ? cameraRef : libraryRef).current?.click();
   }
 
@@ -152,23 +132,23 @@ export default function Home() {
     const file = e.target.files?.[0];
     e.target.value = ""; // 同じ写真を再選択できるように
     if (!file || isTyping || isCompressing) return;
-    const mode = scanModeRef.current;
+    const sendNow = sendNowRef.current;
     const session = sessionRef.current;
     setIsCompressing(true);
-    setScanError(null);
+    setShowError(null);
     try {
       const image = await compressImage(file);
       if (session !== sessionRef.current) return;
-      if (mode === null) {
-        setPendingImage(image);
-      } else {
+      if (sendNow) {
         setTab("chat");
-        void send("", image, mode);
+        void send("", image);
+      } else {
+        setPendingImage(image);
       }
     } catch (err) {
       const message =
         err instanceof ImageCompressError ? err.message : "写真を読み込めませんでした。別の写真で試してみてください。";
-      if (mode !== null) setScanError(message);
+      if (sendNow) setShowError(message);
       else setMessages((prev) => [...prev, newMessage({ role: "assistant", text: message, isError: true })]);
     } finally {
       setIsCompressing(false);
@@ -197,7 +177,7 @@ export default function Home() {
   function askAboutNote(note: FashionNote) {
     askAbout({
       label: `「${note.headline}」`,
-      text: `服ノートに保存した服の話。判定: ${note.verdict}／${note.headline}／ルーツ: ${note.story}／ひとこと: ${note.fitNote}`,
+      text: `服ノートに保存した服の話。判定: ${note.verdict}／${note.headline}／由来: ${note.story}／ひとこと: ${note.fitNote}`,
     });
   }
 
@@ -230,15 +210,15 @@ export default function Home() {
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" />
 
       <main className="relative min-h-0 flex-1">
-        {tab === "scan" && (
+        {tab === "show" && (
           <div className="view">
-            <ScanView
+            <ShowView
               busy={isTyping || isCompressing}
               isCompressing={isCompressing}
-              error={scanError}
+              error={showError}
               notes={store.notes}
               notesLoading={store.loading}
-              onScan={pickPhoto}
+              onPhoto={(source) => pickPhoto(source, true)}
               onCompare={() => setTab("compare")}
               onSample={startSample}
               onOpenNote={(note) => setOpenNoteId(note.id)}
@@ -248,7 +228,7 @@ export default function Home() {
         )}
         {tab === "notes" && (
           <div className="view">
-            <NotesView store={store} onOpen={(note) => setOpenNoteId(note.id)} onScan={() => setTab("scan")} />
+            <NotesView store={store} onOpen={(note) => setOpenNoteId(note.id)} onShow={() => setTab("show")} />
           </div>
         )}
         <div className="view" hidden={tab !== "compare"}>
@@ -268,7 +248,7 @@ export default function Home() {
               onInput={setInput}
               onSubmit={submitComposer}
               onChip={(chip) => void send(chip, null)}
-              onPickPhoto={() => pickPhoto(null, "library")}
+              onPickPhoto={() => pickPhoto("library", false)}
               onClearPhoto={() => setPendingImage(null)}
               onClearContext={() => setContext(null)}
               onReset={resetConversation}

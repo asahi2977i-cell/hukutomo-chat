@@ -14,9 +14,9 @@ export type ChatCard = {
 export const CHAT_MODES = ["standard", "care_tag", "wardrobe_match", "compare"] as const;
 export type ChatMode = (typeof CHAT_MODES)[number];
 
-/** 相性診断で渡す、手持ちの服ノート1件の要約 */
+/** 毎回の相談で渡す、服ノート1件の要約 */
 export type WardrobeItem = { headline: string; roots: string; verdict: Verdict };
-export const MAX_WARDROBE_ITEMS = 10;
+export const MAX_WARDROBE_ITEMS = 12;
 
 export type CompareSide = {
   name: string;

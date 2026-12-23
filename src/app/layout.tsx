@@ -15,7 +15,7 @@ const jetBrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "服友",
-  description: "買い物中の本音アドバイザー",
+  description: "服好きな友達に、ちょっと相談",
 };
 
 export const viewport: Viewport = {

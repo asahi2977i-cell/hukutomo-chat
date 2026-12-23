@@ -42,7 +42,7 @@ type ChatRequest = {
   mode?: unknown;
   image?: ChatImage | null;
   images?: unknown; // data URL の配列（最大2枚）。image と併用したときはこちらを優先
-  wardrobeSummary?: unknown; // wardrobe_match のときの手持ちの要約
+  wardrobeSummary?: unknown; // 服ノートの要約。どの mode でも受け取る
   userProfile?: unknown; // マイサイズ。設定されているときだけ届く
 };
 
@@ -70,7 +70,7 @@ function parseImage(value: unknown): ChatImage | string {
   return { data, mimeType };
 }
 
-/** 手持ちの要約から使える項目だけを取り出す。配列でなければ null（＝読み込めなかった） */
+/** 服ノートの要約から使える項目だけを取り出す。配列でなければ null（＝読み込めなかった） */
 function parseWardrobe(value: unknown): WardrobeItem[] | null {
   if (!Array.isArray(value)) return null;
   const text = (v: unknown, max: number) =>
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
   // 画像は最新のユーザー発言にだけ添付する（過去の画像は再送しない）
   contents[contents.length - 1].parts?.unshift(
     ...images.flatMap((image, i) => [
-      ...(images.length > 1 ? [{ text: i === 0 ? "1枚目（ITEM A）:" : "2枚目（ITEM B）:" }] : []),
+      ...(images.length > 1 ? [{ text: i === 0 ? "1枚目（A）:" : "2枚目（B）:" }] : []),
       { inlineData: { mimeType: image.mimeType, data: image.data } },
     ]),
   );

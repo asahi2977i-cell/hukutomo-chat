@@ -1,11 +1,16 @@
-// マイサイズ（身長・体型）の型と入力チェック。サーバー・画面の両方から使う。
+// マイ設定（身長・体型・相談のツボ）の型と入力チェック。サーバー・画面の両方から使う。
 
 export const BODY_TYPES = ["細身", "標準", "がっしり"] as const;
 export type BodyType = (typeof BODY_TYPES)[number];
 
+/** 相談のツボ。服友の人格は変えず、答えの力点だけを調整する */
+export const FOCUS_PREFERENCES = ["歴史・由来を多めに", "着回し・実用性重視", "迷ったら本音で止めて"] as const;
+export type FocusPreference = (typeof FOCUS_PREFERENCES)[number];
+
 export type UserProfile = {
   heightCm: number | null;
   bodyType: BodyType | null;
+  focusPreferences: FocusPreference[];
 };
 
 export const MIN_HEIGHT_CM = 100;
@@ -20,5 +25,10 @@ export function parseUserProfile(value: unknown): UserProfile | null {
       ? Math.round(v.heightCm)
       : null;
   const bodyType = BODY_TYPES.find((t) => t === v.bodyType) ?? null;
-  return heightCm === null && bodyType === null ? null : { heightCm, bodyType };
+  // 相談のツボが無かった頃に保存された設定は、空として読む
+  const saved: unknown[] = Array.isArray(v.focusPreferences) ? v.focusPreferences : [];
+  const focusPreferences = FOCUS_PREFERENCES.filter((f) => saved.includes(f));
+  return heightCm === null && bodyType === null && !focusPreferences.length
+    ? null
+    : { heightCm, bodyType, focusPreferences };
 }

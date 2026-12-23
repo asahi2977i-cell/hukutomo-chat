@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SectionTitle, VerdictBadge } from "@/components/ui";
+import { VerdictBadge } from "@/components/ui";
 import type { Verdict } from "@/lib/chatResponse";
 import type { FashionNote } from "@/lib/notes";
 import type { NotesStore } from "@/lib/useNotes";
@@ -21,15 +21,15 @@ export function formatNoteDate(iso: string): string {
   return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
 }
 
-/** 服ノート（ビジュアル図鑑）タブ */
+/** ノートタブ */
 export function NotesView({
   store,
   onOpen,
-  onScan,
+  onShow,
 }: {
   store: NotesStore;
   onOpen: (note: FashionNote) => void;
-  onScan: () => void;
+  onShow: () => void;
 }) {
   const [filter, setFilter] = useState<Verdict | null>(null);
   const { notes, loading, error } = store;
@@ -37,7 +37,10 @@ export function NotesView({
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-6 pt-6">
-      <SectionTitle en="My archive" ja="自分の服図鑑" aside={`${shown.length} / ${notes.length} 件`} />
+      <div className="flex items-baseline justify-between gap-3 pb-4">
+        <h2 className="text-[28px] font-black leading-tight tracking-tight">気になった服たち</h2>
+        <span className="shrink-0 font-mono text-[11px] text-muted">{filter ? `${shown.length} / ${notes.length}` : notes.length} 件</span>
+      </div>
       <div role="group" aria-label="判定で絞り込む" className="flex flex-wrap gap-1.5 pb-5">
         {FILTERS.map(({ label, verdict }) => {
           const active = filter === verdict;
@@ -64,17 +67,17 @@ export function NotesView({
       )}
 
       {loading && !notes.length ? (
-        <p className="meta py-20 text-center text-muted">Loading archive...</p>
+        <p className="py-20 text-center text-sm text-muted">ノートを開いてるよ…</p>
       ) : !notes.length ? (
         !error && (
           <div className="flex flex-col items-center gap-6 border-t border-line py-20 text-center">
             <p className="text-sm leading-relaxed text-muted">
-              気になる服のカルテを保存すると、
+              気になった服を保存すると、
               <br />
-              ここに図鑑みたいに溜まっていくよ。
+              ここに溜まっていくよ。
             </p>
-            <button type="button" onClick={onScan} className="btn-primary h-12 px-8 text-sm font-bold">
-              最初の1着をスキャン
+            <button type="button" onClick={onShow} className="btn-primary h-12 px-8 text-sm font-bold">
+              最初の1着を見せる
             </button>
           </div>
         )
@@ -90,10 +93,10 @@ export function NotesView({
                   <img src={note.thumbnailData} alt="" className="aspect-[4/5] w-full rounded-2xl border border-line object-cover" />
                 ) : (
                   <span className="flex aspect-[4/5] w-full flex-col justify-between overflow-hidden rounded-2xl border border-line p-3">
-                    <span aria-hidden className="meta text-muted">
-                      Text only
+                    <span aria-hidden className="text-[11px] text-muted">
+                      写真なし
                     </span>
-                    <span className="line-clamp-5 font-mono text-lg font-bold leading-snug tracking-tight">{note.headline}</span>
+                    <span className="line-clamp-5 text-lg font-black leading-snug tracking-tight">{note.headline}</span>
                   </span>
                 )}
                 <span className="mt-2.5 flex items-center justify-between gap-1">

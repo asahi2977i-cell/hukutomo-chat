@@ -2,8 +2,8 @@
 
 import { FormEvent, useEffect, useRef } from "react";
 import { DiagnosisCard } from "@/components/DiagnosisCard";
-import { CameraIcon, FinderCorners, ScanLine, ScanStatus, SectionTitle, type ScanKind } from "@/components/ui";
-import type { ChatCard, ChatMode } from "@/lib/chatResponse";
+import { CameraIcon, ScanLine, Thinking } from "@/components/ui";
+import type { ChatCard } from "@/lib/chatResponse";
 import type { CompressedImage } from "@/lib/imageCompress";
 import type { NotesStore } from "@/lib/useNotes";
 
@@ -14,7 +14,6 @@ export type Message = {
   id: number;
   role: "user" | "assistant";
   text: string;
-  mode?: ChatMode;
   image?: string; // 圧縮後の data URL（表示用。APIへは送信したターンだけ渡す）。体験サンプルではSVGのパス
   sampleNote?: string; // 体験サンプルのときだけ。イラストの内容をAIに文字で伝える
   context?: ChatContext;
@@ -22,19 +21,6 @@ export type Message = {
   sourceImage?: string; // カードの元になった写真（ノートのサムネ用）
   isError?: boolean; // エラーはAIに履歴として渡さない
 };
-
-const SHEET_LABEL: Record<ChatMode, string> = {
-  standard: "Diagnosis sheet",
-  care_tag: "Care tag sheet",
-  wardrobe_match: "Wardrobe match",
-  compare: "Versus sheet",
-};
-
-function scanKind(message: Message | undefined): ScanKind {
-  if (message?.mode === "care_tag") return "care_tag";
-  if (message?.mode === "wardrobe_match") return "wardrobe";
-  return message?.image ? "garment" : "text";
-}
 
 type Props = {
   messages: Message[];
@@ -54,7 +40,7 @@ type Props = {
   onReset: () => void;
 };
 
-/** 相談AIタブ。スキャン・サンプル・タグ解読・相性診断の結果もここに出る */
+/** トークタブ。見せた写真やサンプルへの返事もここに出る */
 export function ChatView({
   messages,
   isTyping,
@@ -73,7 +59,8 @@ export function ChatView({
   onReset,
 }: Props) {
   const latestRef = useRef<HTMLDivElement>(null);
-  const lastUserId = messages.findLast((m) => m.role === "user")?.id;
+  const lastUser = messages.findLast((m) => m.role === "user");
+  const lastUserId = lastUser?.id;
   const canSend = (input.trim() !== "" || pendingImage !== null) && !isTyping && !isCompressing;
 
   // いちばん新しい自分の発言を上端にそろえて、写真 → 返答 → カルテの順に読めるようにする
@@ -92,7 +79,6 @@ export function ChatView({
         <div className="mx-auto flex max-w-xl flex-col gap-4">
           {messages.length === 0 ? (
             <div className="pt-1">
-              <SectionTitle en="Consult" ja="相談AI" />
               <h2 className="text-[28px] font-black leading-tight tracking-tight">気になる服の話、しよう。</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 ブランド名や、迷ってることだけでもOK。
@@ -101,15 +87,14 @@ export function ChatView({
               </p>
             </div>
           ) : (
-            <div className="flex items-center justify-between">
-              <span className="meta text-muted">Consult {"//"} 相談中</span>
+            <div className="flex justify-end">
               <button type="button" onClick={onReset} className="-my-3 h-11 text-xs text-muted">
                 最初から
               </button>
             </div>
           )}
 
-          {messages.map((m, i) => {
+          {messages.map((m) => {
             if (m.role === "user") {
               const scanning = isTyping && m.id === lastUserId;
               return (
@@ -125,12 +110,7 @@ export function ChatView({
                       {m.sampleNote && (
                         <span className="absolute left-2.5 top-2.5 rounded-full border border-line bg-white px-2 py-0.5 text-[11px] font-bold">サンプル</span>
                       )}
-                      {scanning && (
-                        <>
-                          <ScanLine />
-                          <FinderCorners className="inset-2.5 text-accent" />
-                        </>
-                      )}
+                      {scanning && <ScanLine />}
                     </div>
                   )}
                   <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-[15px] leading-relaxed text-white">
@@ -153,7 +133,6 @@ export function ChatView({
                 {m.card && (
                   <DiagnosisCard
                     card={m.card}
-                    label={messages[i - 1]?.sampleNote ? "Sample sheet" : SHEET_LABEL[m.mode ?? "standard"]}
                     saveState={store.saveStates[`chat-${m.id}`]}
                     onSave={() => m.card && void store.save(`chat-${m.id}`, m.card, m.sourceImage)}
                   />
@@ -162,7 +141,7 @@ export function ChatView({
             );
           })}
 
-          {isTyping && <ScanStatus kind={scanKind(messages.findLast((m) => m.role === "user"))} />}
+          {isTyping && <Thinking>{lastUser?.image ? "どれどれ、見てるよ…" : "うーん、そうだなあ…"}</Thinking>}
         </div>
       </div>
 
